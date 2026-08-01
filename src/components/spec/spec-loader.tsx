@@ -48,11 +48,7 @@ export function SpecLoader({
       <div className="border-b border-line/70 bg-surface">
         <div className="flex items-center gap-3 px-4 py-2.5">
           <span className="shrink-0 text-base font-semibold text-stone-800">{specMeta.title}</span>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {specMeta.version && <span className={barChipClass}>v{specMeta.version}</span>}
-            {specMeta.openapiVersion && (
-              <span className={barChipClass}>OpenAPI {specMeta.openapiVersion}</span>
-            )}
+          <div className="flex shrink-0 items-center gap-1.5 capitalize">
             <span className={barChipClass}>{specMeta.endpointCount} endpoints</span>
             <span className={barChipClass}>{specMeta.tagCount} tags</span>
           </div>
