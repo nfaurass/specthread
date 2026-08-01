@@ -1,0 +1,30 @@
+import type { HttpMethod } from "@/lib/types";
+
+/**
+ * Colored monospace badge for an HTTP method. Static class strings (not built
+ * from a template) so Tailwind can see every variant at build time.
+ */
+const STYLES: Record<HttpMethod, string> = {
+  GET: "text-method-get border-method-get/50 bg-method-get/15",
+  POST: "text-method-post border-method-post/50 bg-method-post/15",
+  PUT: "text-method-put border-method-put/50 bg-method-put/15",
+  PATCH: "text-method-patch border-method-patch/50 bg-method-patch/15",
+  DELETE: "text-method-delete border-method-delete/50 bg-method-delete/15",
+  HEAD: "text-method-head border-method-head/50 bg-method-head/15",
+  OPTIONS: "text-method-options border-method-options/50 bg-method-options/15"
+};
+
+interface MethodChipProps {
+  method: HttpMethod;
+  className?: string;
+}
+
+export function MethodChip({ method, className = "" }: MethodChipProps) {
+  return (
+    <span
+      className={`inline-flex py-0.5 shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold leading-none tracking-wide ${STYLES[method]} ${className}`}
+    >
+      {method}
+    </span>
+  );
+}

@@ -1,7 +1,5 @@
+import { Workbench } from "@/components/workbench";
+
 export default function Home() {
-    return (
-        <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans">
-            <h1>Specthread</h1>
-        </div>
-    );
+  return <Workbench />;
 }
