@@ -72,18 +72,12 @@ export interface SpecSummary {
   endpoints: Endpoint[];
 }
 
-/** Everything the UI needs about the loaded spec (drives the locked spec bar). */
-export interface SpecMeta {
-  title: string;
-  version?: string;
-  openapiVersion?: string;
-  description?: string;
-  contact?: SpecContact;
-  license?: SpecLicense;
-  termsOfService?: string;
-  servers: ServerInfo[];
-  tags: TagInfo[];
-  schemas: SchemaInfo[];
+/**
+ * Everything the UI needs about the loaded spec (drives the locked spec bar).
+ * Same shape as a `SpecSummary` minus the endpoint list, plus the rolled-up
+ * counts the bar displays.
+ */
+export interface SpecMeta extends Omit<SpecSummary, "endpoints"> {
   endpointCount: number;
   tagCount: number;
 }

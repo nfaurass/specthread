@@ -25,23 +25,14 @@ export function useSpec() {
     setLoading(true);
     setError(null);
     try {
-      const summary = await loadSpec(value);
-      setEndpoints(summary.endpoints);
+      const { endpoints, ...rest } = await loadSpec(value);
+      setEndpoints(endpoints);
       setMeta({
-        title: summary.title,
-        version: summary.version,
-        openapiVersion: summary.openapiVersion,
-        description: summary.description,
-        contact: summary.contact,
-        license: summary.license,
-        termsOfService: summary.termsOfService,
-        servers: summary.servers,
-        tags: summary.tags,
-        schemas: summary.schemas,
-        endpointCount: summary.endpoints.length,
-        tagCount: new Set(summary.endpoints.map((e) => e.tag)).size
+        ...rest,
+        endpointCount: endpoints.length,
+        tagCount: new Set(endpoints.map((e) => e.tag)).size
       });
-      setBaseUrl(summary.servers[0]?.url ?? "");
+      setBaseUrl(rest.servers[0]?.url ?? "");
       setSelectedId(null);
       savePreferences({ lastSpecInput: value });
     } catch (err) {
