@@ -66,7 +66,10 @@ export function SpecLoader({
             <CopyButton value={baseUrl || value} label="Copy base URL" bare className="shrink-0" />
           </div>
           <div className="flex-1" />
-          <SpecDetails meta={specMeta} />
+          <SpecDetails
+            meta={specMeta}
+            sourceUrl={/^https?:\/\//i.test(value) ? value : undefined}
+          />
           <ApiConfig
             servers={specMeta.servers}
             baseUrl={baseUrl}

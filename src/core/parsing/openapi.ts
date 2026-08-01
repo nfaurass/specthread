@@ -84,7 +84,11 @@ function parseDocument(text: string): Obj {
   return doc;
 }
 
-export function parseSpecDocument(text: string): SpecSummary {
+/**
+ * @param sourceUrl - The URL the spec was fetched from, used to resolve relative
+ *   server URLs (e.g. `/api/v3`) into absolute, runnable ones.
+ */
+export function parseSpecDocument(text: string, sourceUrl?: string): SpecSummary {
   const doc = parseDocument(text);
   const openapiVersion = asString(doc.openapi) ?? asString(doc.swagger);
   if (!openapiVersion) {
@@ -106,11 +110,22 @@ export function parseSpecDocument(text: string): SpecSummary {
     contact: parseContact(info.contact),
     license: parseLicense(info.license),
     termsOfService: asString(info.termsOfService),
-    servers: parseServers(doc, isV2),
+    servers: parseServers(doc, isV2, sourceUrl),
     tags: parseTags(doc.tags),
     schemas: parseSchemas(doc, isV2),
     endpoints
   };
+}
+
+/** Resolve a possibly-relative URL against the spec's source URL. */
+function absolutize(url: string, sourceUrl: string | undefined): string {
+  if (/^https?:\/\//i.test(url)) return url;
+  if (!sourceUrl) return url;
+  try {
+    return new URL(url, sourceUrl).toString();
+  } catch {
+    return url;
+  }
 }
 
 function parseContact(value: unknown): SpecContact | undefined {
@@ -129,21 +144,41 @@ function parseLicense(value: unknown): SpecLicense | undefined {
   return { name, url: asString(l.url) };
 }
 
-function parseServers(doc: Obj, isV2: boolean): ServerInfo[] {
+function parseServers(doc: Obj, isV2: boolean, sourceUrl?: string): ServerInfo[] {
+  const servers = collectServers(doc, isV2, sourceUrl);
+  if (servers.length > 0) return servers;
+  // Nothing usable declared — fall back to the spec's own origin when known
+  // (the OpenAPI default when `servers` is omitted).
+  if (sourceUrl) {
+    try {
+      return [{ url: new URL(sourceUrl).origin }];
+    } catch {
+      // sourceUrl wasn't a valid absolute URL — leave empty.
+    }
+  }
+  return [];
+}
+
+function collectServers(doc: Obj, isV2: boolean, sourceUrl?: string): ServerInfo[] {
   if (isV2) {
-    const host = asString(doc.host);
-    if (!host) return [];
     const basePath = asString(doc.basePath) ?? "";
-    const schemes = asArray(doc.schemes)
-      .map(asString)
-      .filter((s): s is string => s !== undefined);
-    const list = schemes.length > 0 ? schemes : ["https"];
-    return list.map((scheme) => ({ url: `${scheme}://${host}${basePath}` }));
+    const host = asString(doc.host);
+    if (host) {
+      const schemes = asArray(doc.schemes)
+        .map(asString)
+        .filter((s): s is string => s !== undefined);
+      const list = schemes.length > 0 ? schemes : ["https"];
+      return list.map((scheme) => ({ url: `${scheme}://${host}${basePath}` }));
+    }
+    // Swagger 2.0 with no host is served relative to its own origin.
+    return sourceUrl ? [{ url: absolutize(basePath || "/", sourceUrl) }] : [];
   }
   return asArray(doc.servers).flatMap((s) => {
     const record = asRecord(s);
     const url = asString(record.url);
-    return url ? [{ url, description: asString(record.description) }] : [];
+    return url
+      ? [{ url: absolutize(url, sourceUrl), description: asString(record.description) }]
+      : [];
   });
 }
 

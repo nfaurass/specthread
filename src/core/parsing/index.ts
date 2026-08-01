@@ -6,17 +6,15 @@ import { parseSpecDocument } from "./openapi";
 export type { SpecParser } from "./contract";
 export { SpecLoadError } from "./contract";
 
-/** Resolve raw spec text: fetch it when input is a URL, else use it verbatim. */
-async function resolveSpecText(input: string): Promise<string> {
-  const trimmed = input.trim();
-  if (!trimmed) throw new SpecLoadError("Enter a spec URL or paste the spec text.");
-  return /^https?:\/\//i.test(trimmed) ? fetchSpecText(trimmed) : trimmed;
-}
-
 /** Active parser: fetch (browser-first) + parse, entirely client-side. */
 export const specParser: SpecParser = {
   async parseSpec(input) {
-    return parseSpecDocument(await resolveSpecText(input));
+    const trimmed = input.trim();
+    if (!trimmed) throw new SpecLoadError("Enter a spec URL or paste the spec text.");
+    // Keep the source URL so the parser can absolutize relative server URLs.
+    const isUrl = /^https?:\/\//i.test(trimmed);
+    const text = isUrl ? await fetchSpecText(trimmed) : trimmed;
+    return parseSpecDocument(text, isUrl ? trimmed : undefined);
   }
 };
 

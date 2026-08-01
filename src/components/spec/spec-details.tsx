@@ -3,14 +3,15 @@
 import { Info } from "lucide-react";
 import { CodeBlock } from "@/components/ui/code-block";
 import { barButtonClass } from "@/components/ui/control";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Popover } from "@/components/ui/popover";
 import type { SpecMeta } from "@/lib/types";
 
 /**
- * On-demand spec metadata that would otherwise crowd the bar: the long
- * description, contact/license/terms, and every object defined in the spec.
+ * On-demand spec metadata that would otherwise crowd the bar: the source URL,
+ * the long description, contact/license/terms, and every object defined here.
  */
-export function SpecDetails({ meta }: { meta: SpecMeta }) {
+export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: string }) {
   const hasInfo = Boolean(meta.description || meta.contact || meta.license || meta.termsOfService);
 
   return (
@@ -34,6 +35,24 @@ export function SpecDetails({ meta }: { meta: SpecMeta }) {
             {meta.openapiVersion && `OpenAPI ${meta.openapiVersion}`}
           </p>
         </div>
+
+        {sourceUrl && (
+          <div className="flex gap-2 text-xs">
+            <span className="w-16 shrink-0 text-stone-600">Source</span>
+            <div className="flex min-w-0 items-center gap-1">
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                title={sourceUrl}
+                className="min-w-0 truncate font-mono text-accent hover:underline"
+              >
+                {sourceUrl}
+              </a>
+              <CopyButton value={sourceUrl} label="Copy spec URL" bare className="shrink-0" />
+            </div>
+          </div>
+        )}
 
         {meta.description && (
           <p className="text-xs leading-relaxed text-stone-700">{meta.description}</p>
