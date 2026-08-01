@@ -20,9 +20,11 @@ interface MethodChipProps {
 }
 
 export function MethodChip({ method, className = "" }: MethodChipProps) {
+  // Height comes from the caller (via `className`) so chips line up with the
+  // controls around them — compact in the sidebar, taller in the request row.
   return (
     <span
-      className={`inline-flex py-0.5 shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold leading-none tracking-wide ${STYLES[method]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold leading-none tracking-wide ${STYLES[method]} ${className}`}
     >
       {method}
     </span>

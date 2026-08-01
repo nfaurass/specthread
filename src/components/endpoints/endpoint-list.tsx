@@ -103,7 +103,7 @@ export const EndpointList = memo(function EndpointList({
                       on ? "" : "opacity-40 hover:opacity-75"
                     }`}
                   >
-                    <MethodChip method={method} className="w-16" />
+                    <MethodChip method={method} className="h-5 w-16" />
                   </button>
                 );
               })}
