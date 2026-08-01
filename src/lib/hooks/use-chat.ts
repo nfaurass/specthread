@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import { buildMockReply, runMockExecute, streamText, type TargetAuth } from "@/lib/mock/chat";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { chatEngine, type ExecutionPolicy, executor, type RequestContext } from "@/core";
 import type { ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
 
 let idCounter = 0;
@@ -10,23 +10,26 @@ function nextId(prefix: string): string {
 
 interface UseChatParams {
   endpoints: Endpoint[];
-  baseUrl: string;
-  auth: TargetAuth;
-  stream: boolean;
+  requestContext: RequestContext;
+  executionPolicy: ExecutionPolicy;
 }
 
 /** Owns the conversation: message list, the composer, streaming, and execution. */
-export function useChat({ endpoints, baseUrl, auth, stream }: UseChatParams) {
+export function useChat({ endpoints, requestContext, executionPolicy }: UseChatParams) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [composerValue, setComposerValue] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [runningMessageId, setRunningMessageId] = useState<string | null>(null);
 
-  // Mirrors for a stable `confirm` — lets memoized message views skip re-renders.
+  // Refs keep `confirm` stable so memoized message views skip re-renders.
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
   const runningRef = useRef(runningMessageId);
   runningRef.current = runningMessageId;
+  const policyRef = useRef(executionPolicy);
+  useEffect(() => {
+    policyRef.current = executionPolicy;
+  }, [executionPolicy]);
 
   const send = useCallback(async () => {
     const text = composerValue.trim();
@@ -45,26 +48,23 @@ export function useChat({ endpoints, baseUrl, auth, stream }: UseChatParams) {
     setComposerValue("");
     setStreaming(true);
 
-    const reply = buildMockReply(text, endpoints, baseUrl, auth);
-    if (stream) {
-      for await (const chunk of streamText(reply.text)) {
+    let request: ProposedRequest | undefined;
+    for await (const event of chatEngine.sendTurn({ text, endpoints, context: requestContext })) {
+      if (event.type === "text") {
+        const { delta } = event;
         setMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + chunk } : m))
+          prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + delta } : m))
         );
+      } else {
+        request = event.request;
       }
-    } else {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === assistantId ? { ...m, text: reply.text } : m))
-      );
     }
 
     setMessages((prev) =>
-      prev.map((m) =>
-        m.id === assistantId ? { ...m, streaming: false, request: reply.request } : m
-      )
+      prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, request } : m))
     );
     setStreaming(false);
-  }, [composerValue, streaming, endpoints, baseUrl, auth, stream]);
+  }, [composerValue, streaming, endpoints, requestContext]);
 
   // Runs (or re-runs) the proposed request. Re-running overwrites the previous
   // result; only concurrent runs of the same message are blocked.
@@ -73,7 +73,7 @@ export function useChat({ endpoints, baseUrl, auth, stream }: UseChatParams) {
     if (!target?.request || runningRef.current) return;
 
     setRunningMessageId(messageId);
-    const result = await runMockExecute(target.request);
+    const result = await executor.execute(target.request, policyRef.current);
     setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, result } : m)));
     setRunningMessageId(null);
   }, []);

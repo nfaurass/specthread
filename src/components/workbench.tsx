@@ -5,6 +5,7 @@ import { ChatPane } from "@/components/chat/chat-pane";
 import { EndpointList } from "@/components/endpoints/endpoint-list";
 import { Header } from "@/components/layout/header";
 import { SpecLoader } from "@/components/spec/spec-loader";
+import { executionPolicyFromSettings, requestContextFromSettings } from "@/core";
 import { seedPromptForEndpoint } from "@/lib/endpoint";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useSpec } from "@/lib/hooks/use-spec";
@@ -16,11 +17,12 @@ export function Workbench() {
   const { settings } = useSettings();
   const spec = useSpec();
 
-  const auth = useMemo(
-    () => ({ name: settings.requests.authHeaderName, value: settings.requests.authHeaderValue }),
-    [settings.requests.authHeaderName, settings.requests.authHeaderValue]
+  const requestContext = useMemo(
+    () => requestContextFromSettings(settings, spec.baseUrl),
+    [settings, spec.baseUrl]
   );
-  const chat = useChat({ endpoints: spec.endpoints, baseUrl: spec.baseUrl, auth, stream: true });
+  const executionPolicy = useMemo(() => executionPolicyFromSettings(settings), [settings]);
+  const chat = useChat({ endpoints: spec.endpoints, requestContext, executionPolicy });
   const metrics = useMemo(() => computeConversationMetrics(chat.messages), [chat.messages]);
 
   const { setSelectedId } = spec;

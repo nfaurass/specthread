@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MethodChip } from "@/components/endpoints/method-chip";
 import { CodeBlock } from "@/components/ui/code-block";
 import { CopyButton } from "@/components/ui/copy-button";
+import { parseDraft, toCurl } from "@/core";
 import {
   type ExecuteResult,
   HTTP_METHODS,
@@ -209,22 +210,12 @@ function RequestEditor({
   const removeRow = (id: string) => setRows((prev) => prev.filter((r) => r.id !== id));
 
   function save() {
-    const trimmed = bodyText.trim();
-    let body: unknown;
-    if (trimmed.length > 0) {
-      try {
-        body = JSON.parse(trimmed);
-      } catch {
-        setBodyError("Body isn't valid JSON.");
-        return;
-      }
+    const result = parseDraft(request, { method, url, headers: rows, bodyText });
+    if (!result.ok) {
+      setBodyError(result.error);
+      return;
     }
-    const headers: Record<string, string> = {};
-    for (const r of rows) {
-      const name = r.name.trim();
-      if (name) headers[name] = r.value;
-    }
-    onSave({ ...request, method, url: url.trim(), headers, body });
+    onSave(result.request);
   }
 
   return (
@@ -343,16 +334,4 @@ function RequestEditor({
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <div className="px-3 py-6 text-center text-xs text-stone-600">{children}</div>;
-}
-
-/** Render the proposed request as a copy-pasteable curl command. */
-function toCurl(request: ProposedRequest): string {
-  const lines = [`curl -X ${request.method} '${request.url}'`];
-  for (const [name, value] of Object.entries(request.headers)) {
-    lines.push(`  -H '${name}: ${value}'`);
-  }
-  if (request.body !== undefined) {
-    lines.push(`  -d '${JSON.stringify(request.body)}'`);
-  }
-  return lines.join(" \\\n");
 }
