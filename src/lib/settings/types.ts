@@ -32,7 +32,6 @@ export interface MetricsSettings {
 export interface EndpointSettings {
   groupByTag: boolean;
   showMethodFilter: boolean;
-  collapseGroupsByDefault: boolean;
 }
 
 /** Chat composer behavior. */
@@ -102,7 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   generation: { temperature: 0.7, maxTokens: 1024 },
   chat: { sendOnEnter: true },
   metrics: { show: true, messages: true, tokens: true, requests: true, latency: true },
-  endpoints: { groupByTag: true, showMethodFilter: true, collapseGroupsByDefault: false },
+  endpoints: { groupByTag: true, showMethodFilter: true },
   requests: {
     defaultHeaders: [],
     authHeaderName: "Authorization",
