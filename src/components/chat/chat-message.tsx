@@ -31,12 +31,19 @@ export const ChatMessageView = memo(function ChatMessageView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="text-sm leading-relaxed text-stone-800">
-        <Markup text={message.text} />
-        {message.streaming && (
-          <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse bg-stone-400" />
-        )}
-      </div>
+      {(message.text || message.streaming) && (
+        <div className="text-sm leading-relaxed text-stone-800">
+          <Markup text={message.text} />
+          {message.streaming && (
+            <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse bg-stone-400" />
+          )}
+        </div>
+      )}
+      {message.error && (
+        <div className="rounded-lg border border-method-delete/30 bg-method-delete/10 px-3 py-2 text-xs leading-relaxed text-method-delete">
+          {message.error}
+        </div>
+      )}
       {message.request && (
         <RequestCard
           request={message.request}

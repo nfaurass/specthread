@@ -49,19 +49,26 @@ export function useChat({ endpoints, requestContext, executionPolicy }: UseChatP
     setStreaming(true);
 
     let request: ProposedRequest | undefined;
-    for await (const event of chatEngine.sendTurn({ text, endpoints, context: requestContext })) {
-      if (event.type === "text") {
-        const { delta } = event;
-        setMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + delta } : m))
-        );
-      } else {
-        request = event.request;
+    let error: string | undefined;
+    try {
+      for await (const event of chatEngine.sendTurn({ text, endpoints, context: requestContext })) {
+        if (event.type === "text") {
+          const { delta } = event;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + delta } : m))
+          );
+        } else if (event.type === "request") {
+          request = event.request;
+        } else {
+          error = event.message;
+        }
       }
+    } catch (err) {
+      error = err instanceof Error ? err.message : "The model request failed. Please try again.";
     }
 
     setMessages((prev) =>
-      prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, request } : m))
+      prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, request, error } : m))
     );
     setStreaming(false);
   }, [composerValue, streaming, endpoints, requestContext]);

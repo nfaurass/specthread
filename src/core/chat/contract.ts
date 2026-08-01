@@ -4,7 +4,8 @@ import type { RequestContext } from "../context";
 /** One increment of a streamed assistant turn. */
 export type TurnEvent =
   | { type: "text"; delta: string }
-  | { type: "request"; request: ProposedRequest };
+  | { type: "request"; request: ProposedRequest }
+  | { type: "error"; message: string };
 
 export interface ChatTurnInput {
   text: string;
