@@ -1,6 +1,6 @@
 import type { Endpoint, HttpMethod, ProposedRequest, RequestTarget } from "@/lib/types";
 import type { RequestContext } from "../context";
-import { initialParamValues, paramKey, renderUrl } from "./params";
+import { cookieHeader, initialParamValues, paramKey, renderUrl } from "./params";
 
 /** Used when no base URL is configured, so a proposed request stays concrete. */
 const FALLBACK_BASE_URL = "https://api.example.com";
@@ -47,6 +47,8 @@ export function buildRequest(endpoint: Endpoint, context: RequestContext): Propo
     const value = values[paramKey(param)];
     if (value) headers[param.name] = value;
   }
+  const cookie = cookieHeader(endpoint.parameters, values);
+  if (cookie) headers.Cookie = cookie;
   if (endpoint.exampleBody !== undefined) {
     headers["Content-Type"] = "application/json";
   }

@@ -23,7 +23,7 @@ export const EndpointItem = memo(function EndpointItem({
         selected ? "bg-accent-soft ring-1 ring-accent/15" : "hover:bg-surface"
       }`}
     >
-      <MethodChip method={endpoint.method} className="h-5 w-16" />
+      <MethodChip method={endpoint.method} className="h-5 min-w-16" />
       <span
         className={`truncate font-mono text-xs transition-colors ${
           selected ? "font-medium text-accent" : "text-stone-500 group-hover:text-stone-800"

@@ -2,9 +2,10 @@ import type { HttpMethod } from "@/lib/types";
 
 /**
  * Colored monospace badge for an HTTP method. Static class strings (not built
- * from a template) so Tailwind can see every variant at build time.
+ * from a template) so Tailwind can see every variant at build time. The common
+ * seven get distinct colors; less-common (WebDAV) methods share a neutral slate.
  */
-const STYLES: Record<HttpMethod, string> = {
+const STYLES: Partial<Record<HttpMethod, string>> = {
   GET: "text-method-get border-method-get/50 bg-method-get/15",
   POST: "text-method-post border-method-post/50 bg-method-post/15",
   PUT: "text-method-put border-method-put/50 bg-method-put/15",
@@ -13,6 +14,23 @@ const STYLES: Record<HttpMethod, string> = {
   HEAD: "text-method-head border-method-head/50 bg-method-head/15",
   OPTIONS: "text-method-options border-method-options/50 bg-method-options/15"
 };
+const NEUTRAL_STYLE = "text-method-options border-method-options/50 bg-method-options/15";
+
+/** Color + background only (no border/padding) for inline method reference pills. */
+const METHOD_TONE: Partial<Record<HttpMethod, string>> = {
+  GET: "text-method-get bg-method-get/15",
+  POST: "text-method-post bg-method-post/15",
+  PUT: "text-method-put bg-method-put/15",
+  PATCH: "text-method-patch bg-method-patch/15",
+  DELETE: "text-method-delete bg-method-delete/15",
+  HEAD: "text-method-head bg-method-head/15",
+  OPTIONS: "text-method-options bg-method-options/15"
+};
+
+/** Shared tone for method reference pills, so every surface colors them alike. */
+export function methodPillClass(method: string): string {
+  return METHOD_TONE[method as HttpMethod] ?? "text-method-options bg-method-options/15";
+}
 
 interface MethodChipProps {
   method: HttpMethod;
@@ -24,7 +42,7 @@ export function MethodChip({ method, className = "" }: MethodChipProps) {
   // controls around them — compact in the sidebar, taller in the request row.
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold leading-none tracking-wide ${STYLES[method]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded border px-1 font-mono text-xs font-semibold leading-none tracking-wide ${STYLES[method] ?? NEUTRAL_STYLE} ${className}`}
     >
       {method}
     </span>

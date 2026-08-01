@@ -1,6 +1,25 @@
 /** Core HTTP vocabulary shared across specs, requests, and responses. */
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+/**
+ * Every method the request editor can send. The standard seven plus the WebDAV
+ * set; CONNECT / TRACE / PRI are omitted because the Fetch standard forbids them
+ * (they'd only ever error on send).
+ */
+export type HttpMethod =
+  | "GET"
+  | "POST"
+  | "PUT"
+  | "PATCH"
+  | "DELETE"
+  | "HEAD"
+  | "OPTIONS"
+  | "PROPFIND"
+  | "PROPPATCH"
+  | "MKCOL"
+  | "COPY"
+  | "MOVE"
+  | "LOCK"
+  | "UNLOCK";
 
 export const HTTP_METHODS: readonly HttpMethod[] = [
   "GET",
@@ -9,7 +28,14 @@ export const HTTP_METHODS: readonly HttpMethod[] = [
   "PATCH",
   "DELETE",
   "HEAD",
-  "OPTIONS"
+  "OPTIONS",
+  "PROPFIND",
+  "PROPPATCH",
+  "MKCOL",
+  "COPY",
+  "MOVE",
+  "LOCK",
+  "UNLOCK"
 ];
 
 /** Where a parameter is carried, per OpenAPI. */

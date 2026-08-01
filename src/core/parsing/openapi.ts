@@ -1,16 +1,15 @@
 import { parse as parseYaml } from "yaml";
-import {
-  type Endpoint,
-  HTTP_METHODS,
-  type HttpMethod,
-  type Parameter,
-  type ParameterLocation,
-  type SchemaInfo,
-  type ServerInfo,
-  type SpecContact,
-  type SpecLicense,
-  type SpecSummary,
-  type TagInfo
+import type {
+  Endpoint,
+  HttpMethod,
+  Parameter,
+  ParameterLocation,
+  SchemaInfo,
+  ServerInfo,
+  SpecContact,
+  SpecLicense,
+  SpecSummary,
+  TagInfo
 } from "@/lib/types";
 import { SpecLoadError } from "./contract";
 
@@ -22,7 +21,9 @@ import { SpecLoadError } from "./contract";
 
 type Obj = Record<string, unknown>;
 const PARAM_LOCATIONS: readonly ParameterLocation[] = ["path", "query", "header", "cookie"];
-const METHODS = new Set<string>(HTTP_METHODS.map((m) => m.toLowerCase()));
+// The operation keys OpenAPI defines on a path item (trace is parsed but not
+// sendable, so it's excluded); WebDAV verbs aren't OpenAPI operations.
+const OPERATION_METHODS = new Set(["get", "put", "post", "delete", "options", "head", "patch"]);
 
 function isObject(value: unknown): value is Obj {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -208,7 +209,7 @@ function flattenEndpoints(doc: Obj, isV2: boolean): Endpoint[] {
     const sharedParams = asArray(item.parameters);
 
     for (const [methodKey, rawOp] of Object.entries(item)) {
-      if (!METHODS.has(methodKey.toLowerCase())) continue;
+      if (!OPERATION_METHODS.has(methodKey.toLowerCase())) continue;
       const op = asRecord(rawOp);
       const method = methodKey.toUpperCase() as HttpMethod;
       const exampleBody = parseRequestBody(doc, op, isV2);

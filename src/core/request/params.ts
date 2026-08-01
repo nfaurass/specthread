@@ -68,19 +68,43 @@ function applyQueryToUrl(
   }
 }
 
-/** Rebuild a request's `url` and header params from edited parameter values. */
+/** Serialize cookie-location params into a single `Cookie` header value. */
+export function cookieHeader(
+  parameters: Parameter[],
+  values: Record<string, string>
+): string | undefined {
+  const parts: string[] = [];
+  for (const param of parameters) {
+    if (param.location !== "cookie") continue;
+    const value = (values[paramKey(param)] ?? "").trim();
+    if (value) parts.push(`${param.name}=${value}`);
+  }
+  return parts.length > 0 ? parts.join("; ") : undefined;
+}
+
+/** Rebuild a request's `url`, header params, and cookies from edited values. */
 export function applyParamValues(
   request: ProposedRequest,
   values: Record<string, string>
 ): ProposedRequest {
   const parameters = request.parameters ?? [];
   const headers = { ...request.headers };
+
   for (const param of parameters) {
     if (param.location !== "header") continue;
     const value = values[paramKey(param)] ?? "";
     if (value.trim() === "" && !param.required) delete headers[param.name];
     else headers[param.name] = value;
   }
+
+  // Cookie params fold into one `Cookie` header — only touch it when the spec
+  // declares cookie params, so a manually-set Cookie header is left alone.
+  if (parameters.some((p) => p.location === "cookie")) {
+    const cookie = cookieHeader(parameters, values);
+    if (cookie) headers.Cookie = cookie;
+    else delete headers.Cookie;
+  }
+
   const url = request.target
     ? renderUrl(request.target, parameters, values)
     : applyQueryToUrl(request.url, parameters, values);
