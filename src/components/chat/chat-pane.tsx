@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef } from "react";
-import { ConversationMetrics } from "@/components/metrics/conversation-metrics";
+import { type ReactNode, type Ref, useEffect, useRef } from "react";
 import { useSettings } from "@/lib/settings/context";
 import type { ChatMessage, ConversationMetrics as Metrics, ProposedRequest } from "@/lib/types";
-import { ChatComposer } from "./chat-composer";
+import { ChatComposer, type ComposerHandle } from "./chat-composer";
 import { ChatMessageView } from "./chat-message";
 
 interface ChatPaneProps {
@@ -17,6 +16,7 @@ interface ChatPaneProps {
   composerPlaceholder: string;
   hasSpec: boolean;
   modelReady: boolean;
+  composerRef: Ref<ComposerHandle>;
   onComposerChange: (value: string) => void;
   onSend: () => void;
   onConfirm: (messageId: string) => void;
@@ -32,6 +32,7 @@ export function ChatPane({
   composerPlaceholder,
   hasSpec,
   modelReady,
+  composerRef,
   onComposerChange,
   onSend,
   onConfirm,
@@ -68,7 +69,7 @@ export function ChatPane({
         {messages.length === 0 ? (
           <EmptyState hasSpec={hasSpec} modelReady={modelReady} />
         ) : (
-          <div className="mx-auto flex max-w-4xl flex-col gap-6 py-6">
+          <div className="mx-auto flex max-w-5xl flex-col gap-8 py-6">
             {messages.map((message) => (
               <ChatMessageView
                 key={message.id}
@@ -82,15 +83,17 @@ export function ChatPane({
         )}
       </div>
 
-      <div className="mx-auto w-full max-w-5xl px-6 space-y-4 pb-5">
+      <div className="mx-auto w-full max-w-6xl px-6 pb-5">
         <ChatComposer
+          ref={composerRef}
           value={composerValue}
           disabled={composerDisabled}
           placeholder={composerPlaceholder}
+          metrics={metrics}
+          showMetrics={showMetrics}
           onChange={onComposerChange}
           onSend={onSend}
         />
-        {showMetrics && <ConversationMetrics metrics={metrics} />}
       </div>
     </div>
   );

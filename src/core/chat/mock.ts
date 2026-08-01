@@ -16,14 +16,18 @@ interface Reply {
  * Decide what the assistant "says" and, when the message is actionable, which
  * concrete request it proposes — grounded in the retrieved endpoints.
  */
-function composeReply({ text: userText, endpoints, context }: ChatTurnInput): Reply {
+function composeReply({ text: userText, endpoints, references, context }: ChatTurnInput): Reply {
   if (endpoints.length === 0) {
     return {
       text: "Load an OpenAPI spec first — then I can ground my answers in its endpoints and propose concrete requests."
     };
   }
 
-  const relevant = retriever.retrieve(userText, endpoints).map((r) => r.endpoint);
+  // Explicit references win; otherwise fall back to keyword retrieval on the text.
+  const relevant =
+    references && references.length > 0
+      ? references
+      : retriever.retrieve(userText, endpoints).map((r) => r.endpoint);
   const top = relevant[0];
 
   if (DELETE_INTENT.test(userText)) {

@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { methodPillClass } from "@/components/endpoints/method-chip";
 import type { ChatMessage, ProposedRequest } from "@/lib/types";
 import { RequestCard } from "./request-card";
 
@@ -22,8 +23,8 @@ export const ChatMessageView = memo(function ChatMessageView({
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-3/4 break-all rounded-2xl rounded-br-sm bg-stone-900 px-4 py-3 text-sm text-white">
-          {message.text}
+        <div className="max-w-3/4 break-words rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm leading-relaxed text-stone-800 shadow-sm">
+          <Markup text={message.text} />
         </div>
       </div>
     );
@@ -71,12 +72,17 @@ function Markup({ text }: { text: string }) {
         const key = `${offset}:${part.length}`;
         offset += part.length;
         if (part.startsWith("`") && part.endsWith("`")) {
+          const inner = part.slice(1, -1);
+          // Color `METHOD /path` refs to match the composer/sidebar; keep them whole.
+          const method = inner.match(/^([A-Z]+)\s\/\S*$/)?.[1];
           return (
             <code
               key={key}
-              className="rounded bg-surface-sunken px-1 py-0.5 font-mono text-[0.85em] text-stone-700"
+              className={`whitespace-nowrap rounded px-1 py-0.5 font-mono text-[0.85em] ${
+                method ? methodPillClass(method) : "bg-surface-sunken text-stone-700"
+              }`}
             >
-              {part.slice(1, -1)}
+              {inner}
             </code>
           );
         }

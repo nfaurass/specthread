@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chatEngine, type ExecutionPolicy, executor, type RequestContext } from "@/core";
+import { prepareMessage } from "@/lib/references";
 import type { ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
 
 let idCounter = 0;
@@ -32,10 +33,11 @@ export function useChat({ endpoints, requestContext, executionPolicy }: UseChatP
   }, [executionPolicy]);
 
   const send = useCallback(async () => {
-    const text = composerValue.trim();
-    if (!text || streaming) return;
+    if (streaming) return;
+    const prepared = prepareMessage(composerValue, endpoints);
+    if (prepared.isEmpty) return;
 
-    const userMessage: ChatMessage = { id: nextId("user"), role: "user", text };
+    const userMessage: ChatMessage = { id: nextId("user"), role: "user", text: prepared.text };
     const assistantId = nextId("assistant");
     const assistantMessage: ChatMessage = {
       id: assistantId,
@@ -51,7 +53,12 @@ export function useChat({ endpoints, requestContext, executionPolicy }: UseChatP
     let request: ProposedRequest | undefined;
     let error: string | undefined;
     try {
-      for await (const event of chatEngine.sendTurn({ text, endpoints, context: requestContext })) {
+      for await (const event of chatEngine.sendTurn({
+        text: prepared.text,
+        endpoints,
+        references: prepared.references,
+        context: requestContext
+      })) {
         if (event.type === "text") {
           const { delta } = event;
           setMessages((prev) =>

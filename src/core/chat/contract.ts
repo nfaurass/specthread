@@ -10,6 +10,8 @@ export type TurnEvent =
 export interface ChatTurnInput {
   text: string;
   endpoints: Endpoint[];
+  /** Endpoints the user explicitly referenced, in order — grounding for the reply. */
+  references?: Endpoint[];
   context: RequestContext;
 }
 

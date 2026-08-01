@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import type { ComposerHandle } from "@/components/chat/chat-composer";
 import { ChatPane } from "@/components/chat/chat-pane";
 import { EndpointList } from "@/components/endpoints/endpoint-list";
 import { Header } from "@/components/layout/header";
 import { SpecLoader } from "@/components/spec/spec-loader";
 import { executionPolicyFromSettings, requestContextFromSettings } from "@/core";
-import { seedPromptForEndpoint } from "@/lib/endpoint";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useSpec } from "@/lib/hooks/use-spec";
 import { computeConversationMetrics } from "@/lib/metrics";
@@ -36,14 +36,15 @@ export function Workbench() {
       ? "Ask about the API…"
       : "Add a provider API key in Settings to start…";
 
+  const composerRef = useRef<ComposerHandle>(null);
   const { setSelectedId } = spec;
-  const { setComposerValue } = chat;
   const handleSelectEndpoint = useCallback(
     (endpoint: Endpoint) => {
       setSelectedId(endpoint.id);
-      setComposerValue(seedPromptForEndpoint(endpoint));
+      // Insert the endpoint as a reference chip at the caret, not raw seed text.
+      composerRef.current?.insertReference(endpoint);
     },
-    [setSelectedId, setComposerValue]
+    [setSelectedId]
   );
 
   return (
@@ -83,6 +84,7 @@ export function Workbench() {
           composerPlaceholder={composerPlaceholder}
           hasSpec={spec.hasSpec}
           modelReady={modelReady}
+          composerRef={composerRef}
           onComposerChange={chat.setComposerValue}
           onSend={() => void chat.send()}
           onConfirm={chat.confirm}
