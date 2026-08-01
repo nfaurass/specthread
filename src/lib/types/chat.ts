@@ -1,4 +1,12 @@
-import type { HttpMethod } from "./http";
+import type { HttpMethod, Parameter } from "./http";
+
+/** Structured source for rebuilding a request's `url` from editable param values. */
+export interface RequestTarget {
+  /** Origin + base path the operation lives under, e.g. `https://host/api/v3`. */
+  baseUrl: string;
+  /** Raw path template with `{param}` slots, e.g. `/pets/{petId}`. */
+  pathTemplate: string;
+}
 
 /**
  * A concrete HTTP call the model proposes via the `proposeRequest` tool. The
@@ -11,6 +19,12 @@ export interface ProposedRequest {
   body?: unknown;
   /** Short natural-language rationale from the assistant. */
   rationale?: string;
+  /** The spec's declared parameters for this operation, shown so nothing is hidden. */
+  parameters?: Parameter[];
+  /** Lets the Params editor rebuild `url` from values; dropped after a raw URL edit. */
+  target?: RequestTarget;
+  /** Current per-parameter values, keyed `${location}:${name}`. */
+  paramValues?: Record<string, string>;
 }
 
 /** The outcome of actually executing a proposed request (mocked for now). */
@@ -39,4 +53,6 @@ export interface ChatMessage {
   result?: ExecuteResult;
   /** True while this assistant message is still streaming in. */
   streaming?: boolean;
+  /** Set when the turn failed (e.g. a provider API error) so the UI can show it. */
+  error?: string;
 }

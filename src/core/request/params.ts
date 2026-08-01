@@ -1,0 +1,107 @@
+import type { Parameter, ProposedRequest, RequestTarget } from "@/lib/types";
+
+/** Stable key for a parameter's value in the `paramValues` map. */
+export function paramKey(param: Parameter): string {
+  return `${param.location}:${param.name}`;
+}
+
+/** A runnable placeholder value for a parameter, based on its declared type. */
+function placeholderForType(type: string): string {
+  if (type === "integer" || type === "number") return "1";
+  if (type === "boolean") return "true";
+  return "value";
+}
+
+function pathPlaceholder(name: string): string {
+  return name.toLowerCase().includes("name") ? "ada" : "7";
+}
+
+/** Seed values: placeholders for path + required params, empty for optional ones. */
+export function initialParamValues(parameters: Parameter[]): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const param of parameters) {
+    if (param.location === "path") values[paramKey(param)] = pathPlaceholder(param.name);
+    else values[paramKey(param)] = param.required ? placeholderForType(param.type) : "";
+  }
+  return values;
+}
+
+/** Render a URL from a base + path template, substituting path/query param values. */
+export function renderUrl(
+  target: RequestTarget,
+  parameters: Parameter[],
+  values: Record<string, string>
+): string {
+  let path = target.pathTemplate;
+  const query = new URLSearchParams();
+  for (const param of parameters) {
+    const value = values[paramKey(param)] ?? "";
+    if (param.location === "path") {
+      const replacement = value.trim() === "" ? `{${param.name}}` : encodeURIComponent(value);
+      path = path.replaceAll(`{${param.name}}`, replacement);
+    } else if (param.location === "query" && value !== "") {
+      query.set(param.name, value);
+    }
+  }
+  const base = target.baseUrl.replace(/\/+$/, "");
+  const search = query.toString();
+  return `${base}${path}${search ? `?${search}` : ""}`;
+}
+
+/** Set/clear query params on an existing concrete URL (used when there's no target). */
+function applyQueryToUrl(
+  rawUrl: string,
+  parameters: Parameter[],
+  values: Record<string, string>
+): string {
+  try {
+    const url = new URL(rawUrl);
+    for (const param of parameters) {
+      if (param.location !== "query") continue;
+      const value = values[paramKey(param)] ?? "";
+      if (value === "") url.searchParams.delete(param.name);
+      else url.searchParams.set(param.name, value);
+    }
+    return url.toString();
+  } catch {
+    return rawUrl; // relative/invalid URL — leave untouched
+  }
+}
+
+/** Rebuild a request's `url` and header params from edited parameter values. */
+export function applyParamValues(
+  request: ProposedRequest,
+  values: Record<string, string>
+): ProposedRequest {
+  const parameters = request.parameters ?? [];
+  const headers = { ...request.headers };
+  for (const param of parameters) {
+    if (param.location !== "header") continue;
+    const value = values[paramKey(param)] ?? "";
+    if (value.trim() === "" && !param.required) delete headers[param.name];
+    else headers[param.name] = value;
+  }
+  const url = request.target
+    ? renderUrl(request.target, parameters, values)
+    : applyQueryToUrl(request.url, parameters, values);
+  return { ...request, url, headers, paramValues: values };
+}
+
+/**
+ * Validate a value against its parameter's declared type. Returns an error
+ * message, or null when valid. Optional-and-empty is always valid.
+ */
+export function validateParamValue(param: Parameter, value: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed === "") return param.required ? "Required." : null;
+  switch (param.type) {
+    case "integer":
+      return /^-?\d+$/.test(trimmed) ? null : "Must be a whole number.";
+    case "number":
+      return Number.isFinite(Number(trimmed)) ? null : "Must be a number.";
+    case "boolean":
+      return trimmed === "true" || trimmed === "false" ? null : 'Must be "true" or "false".';
+    default:
+      return null;
+  }
+}

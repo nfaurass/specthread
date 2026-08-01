@@ -5,3 +5,9 @@ export {
   type RequestDraft,
   toCurl
 } from "./builder";
+export {
+  applyParamValues,
+  initialParamValues,
+  paramKey,
+  validateParamValue
+} from "./params";

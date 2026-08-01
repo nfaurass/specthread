@@ -1,8 +1,9 @@
-import type { Endpoint, HttpMethod, ProposedRequest } from "@/lib/types";
+import type { Endpoint, HttpMethod, ProposedRequest, RequestTarget } from "@/lib/types";
 import type { RequestContext } from "../context";
+import { initialParamValues, paramKey, renderUrl } from "./params";
 
 /** Used when no base URL is configured, so a proposed request stays concrete. */
-const FALLBACK_BASE_URL = "https://petstore3.swagger.io/api/v3";
+const FALLBACK_BASE_URL = "https://api.example.com";
 
 /** A user-editable draft of a proposed request, straight from the edit form. */
 export interface RequestDraft {
@@ -26,16 +27,26 @@ function collectHeaders(rows: { name: string; value: string }[]): Record<string,
   return headers;
 }
 
-/** Build a concrete request from an endpoint, grounded in the target-API context. */
+/**
+ * Build a concrete request from an endpoint, grounded in the target-API context.
+ * Path/required params are pre-filled with placeholders (so Execute won't fail on
+ * a missing param) and every param is left editable via the Params tab.
+ */
 export function buildRequest(endpoint: Endpoint, context: RequestContext): ProposedRequest {
-  // Fill path params with a placeholder id/name so the URL is runnable.
-  const path = endpoint.path.replace(/\{(\w+)\}/g, (_match, name: string) =>
-    name.toLowerCase().includes("name") ? "ada" : "7"
-  );
+  const target: RequestTarget = {
+    baseUrl: (context.baseUrl.trim() || FALLBACK_BASE_URL).replace(/\/+$/, ""),
+    pathTemplate: endpoint.path
+  };
+  const values = initialParamValues(endpoint.parameters);
 
   // Defaults form the baseline; the request's own headers take precedence.
   const headers = collectHeaders(context.defaultHeaders);
   headers.Accept = "application/json";
+  for (const param of endpoint.parameters) {
+    if (param.location !== "header") continue;
+    const value = values[paramKey(param)];
+    if (value) headers[param.name] = value;
+  }
   if (endpoint.exampleBody !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -43,13 +54,15 @@ export function buildRequest(endpoint: Endpoint, context: RequestContext): Propo
     headers[context.auth.name.trim() || "Authorization"] = context.auth.value;
   }
 
-  const base = (context.baseUrl.trim() || FALLBACK_BASE_URL).replace(/\/+$/, "");
   return {
     method: endpoint.method,
-    url: `${base}${path}`,
+    url: renderUrl(target, endpoint.parameters, values),
     headers,
     body: endpoint.exampleBody,
-    rationale: endpoint.summary
+    rationale: endpoint.summary,
+    parameters: endpoint.parameters,
+    target,
+    paramValues: values
   };
 }
 
@@ -71,7 +84,9 @@ export function parseDraft(base: ProposedRequest, draft: RequestDraft): ParseDra
       method: draft.method,
       url: draft.url.trim(),
       headers: collectHeaders(draft.headers),
-      body
+      body,
+      // The raw URL is now authoritative, so param-driven URL rebuilding stops.
+      target: undefined
     }
   };
 }

@@ -5,11 +5,19 @@ import { useEffect, useMemo, useState } from "react";
 import { MethodChip } from "@/components/endpoints/method-chip";
 import { CodeBlock } from "@/components/ui/code-block";
 import { CopyButton } from "@/components/ui/copy-button";
-import { parseDraft, toCurl } from "@/core";
+import {
+  applyParamValues,
+  initialParamValues,
+  paramKey,
+  parseDraft,
+  toCurl,
+  validateParamValue
+} from "@/core";
 import {
   type ExecuteResult,
   HTTP_METHODS,
   type HttpMethod,
+  type Parameter,
   type ProposedRequest
 } from "@/lib/types";
 import { ResponsePanel } from "./response-panel";
@@ -22,20 +30,32 @@ interface RequestCardProps {
   onEdit: (request: ProposedRequest) => void;
 }
 
-type Tab = "body" | "headers" | "curl" | "response";
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: "body", label: "Body" },
-  { id: "headers", label: "Headers" },
-  { id: "curl", label: "cURL" },
-  { id: "response", label: "Response" }
-];
+type Tab = "params" | "body" | "headers" | "curl" | "response";
 
 const editInputClass =
   "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300";
 
 export function RequestCard({ request, result, running, onConfirm, onEdit }: RequestCardProps) {
-  const [tab, setTab] = useState<Tab>("body");
+  const params = request.parameters ?? [];
+  const hasParams = params.length > 0;
+  const paramValues = request.paramValues ?? initialParamValues(params);
+  const hasParamError = params.some(
+    (p) => validateParamValue(p, paramValues[paramKey(p)] ?? "") !== null
+  );
+
+  // Lead with Params when the spec declares any, so required ones aren't missed.
+  const tabs = useMemo<{ id: Tab; label: string }[]>(
+    () => [
+      ...(hasParams ? [{ id: "params" as const, label: "Params" }] : []),
+      { id: "body", label: "Body" },
+      { id: "headers", label: "Headers" },
+      { id: "curl", label: "cURL" },
+      { id: "response", label: "Response" }
+    ],
+    [hasParams]
+  );
+
+  const [tab, setTab] = useState<Tab>(hasParams ? "params" : "body");
   const [editing, setEditing] = useState(false);
   const done = result !== undefined;
   const ok = result ? result.status >= 200 && result.status < 300 : false;
@@ -65,7 +85,7 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
     <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
       {/* Request line: method · copiable URL · run controls */}
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <MethodChip method={request.method} className="w-16" />
+        <MethodChip method={request.method} className="h-7 w-16" />
         <div className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-line bg-sidebar pl-2.5 pr-1">
           <code
             className="min-w-0 flex-1 truncate font-mono text-xs text-stone-800"
@@ -99,8 +119,14 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
         <button
           type="button"
           onClick={onConfirm}
-          disabled={running}
-          title={done ? "Run this request again" : "Execute this request"}
+          disabled={running || hasParamError}
+          title={
+            hasParamError
+              ? "Fix the highlighted parameters first"
+              : done
+                ? "Run this request again"
+                : "Execute this request"
+          }
           className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent/85 disabled:opacity-60"
         >
           {done ? <RotateCw size={13} /> : <Play size={13} />}
@@ -112,9 +138,16 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
         <p className="px-3 pb-2 text-xs leading-relaxed text-stone-600">{request.rationale}</p>
       )}
 
-      {/* Tab bar — every tab is always shown. */}
+      {hasParamError && (
+        <p className="px-3 pb-2 text-xs text-method-delete">
+          Some parameters need attention — fix the highlighted values in the Params tab before
+          running.
+        </p>
+      )}
+
+      {/* Tab bar */}
       <div className="flex items-center gap-1 border-b border-line px-2">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const on = tab === t.id;
           return (
             <button
@@ -138,6 +171,8 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
 
       {/* Tab content — sized to fit, scrolls only when tall. */}
       <div className="max-h-80 overflow-auto bg-sidebar">
+        {tab === "params" && <ParamEditor request={request} onEdit={onEdit} />}
+
         {tab === "body" &&
           (request.body === undefined ? (
             <Empty>This request has no body.</Empty>
@@ -334,4 +369,79 @@ function RequestEditor({
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <div className="px-3 py-6 text-center text-xs text-stone-600">{children}</div>;
+}
+
+/**
+ * Editable view of the spec's declared parameters. Each value is type-checked and
+ * flows back into the request's URL (path/query) or headers as the user types.
+ */
+function ParamEditor({
+  request,
+  onEdit
+}: {
+  request: ProposedRequest;
+  onEdit: (request: ProposedRequest) => void;
+}) {
+  const params = request.parameters ?? [];
+  const [values, setValues] = useState<Record<string, string>>(
+    () => request.paramValues ?? initialParamValues(params)
+  );
+
+  if (params.length === 0) return <Empty>This endpoint declares no parameters.</Empty>;
+
+  const update = (param: Parameter, value: string) => {
+    const next = { ...values, [paramKey(param)]: value };
+    setValues(next);
+    onEdit(applyParamValues(request, next));
+  };
+
+  // A path value can only be rebuilt while the structured target is intact.
+  const pathLocked = !request.target;
+
+  return (
+    <div className="flex flex-col divide-y divide-line">
+      {params.map((p) => {
+        const key = paramKey(p);
+        const value = values[key] ?? "";
+        const error = validateParamValue(p, value);
+        const readOnly = p.location === "path" && pathLocked;
+        return (
+          <div key={key} className="flex flex-col gap-1 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-mono font-semibold text-stone-800">{p.name}</span>
+              <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] text-stone-600">
+                {p.location}
+              </span>
+              <span className="font-mono text-stone-500">{p.type}</span>
+              {p.required && (
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-method-delete">
+                  required
+                </span>
+              )}
+            </div>
+            {p.description && (
+              <p className="text-[11px] leading-relaxed text-stone-600">{p.description}</p>
+            )}
+            <input
+              value={value}
+              onChange={(e) => update(p, e.target.value)}
+              readOnly={readOnly}
+              placeholder={p.required ? "required" : "optional"}
+              aria-label={`${p.name} value`}
+              aria-invalid={error !== null}
+              autoComplete="off"
+              spellCheck={false}
+              title={readOnly ? "Edit this path value in the request URL" : undefined}
+              className={`${editInputClass} ${
+                error
+                  ? "border-method-delete focus:border-method-delete focus:ring-method-delete/30"
+                  : ""
+              } ${readOnly ? "opacity-60" : ""}`}
+            />
+            {error && <p className="text-[11px] text-method-delete">{error}</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
