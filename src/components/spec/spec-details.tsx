@@ -37,7 +37,7 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
         </div>
 
         {sourceUrl && (
-          <div className="flex gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs">
             <span className="w-16 shrink-0 text-stone-600">Source</span>
             <div className="flex min-w-0 items-center gap-1">
               <a
