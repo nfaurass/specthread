@@ -2,6 +2,7 @@
 
 import { ChevronRight, Search } from "lucide-react";
 import { memo, useMemo, useState } from "react";
+import { filterAndGroupEndpoints } from "@/lib/endpoint";
 import { useSettings } from "@/lib/settings/context";
 import { type Endpoint, HTTP_METHODS, type HttpMethod, type TagInfo } from "@/lib/types";
 import { EndpointItem } from "./endpoint-item";
@@ -45,7 +46,7 @@ export const EndpointList = memo(function EndpointList({
   }, [tags]);
 
   const groups = useMemo(
-    () => groupByTag(endpoints, filter, activeMethods),
+    () => filterAndGroupEndpoints(endpoints, filter, activeMethods),
     [endpoints, filter, activeMethods]
   );
   const total = endpoints.length;
@@ -190,31 +191,3 @@ export const EndpointList = memo(function EndpointList({
     </div>
   );
 });
-
-interface TagGroup {
-  tag: string;
-  endpoints: Endpoint[];
-}
-
-function groupByTag(endpoints: Endpoint[], filter: string, methods: HttpMethod[]): TagGroup[] {
-  const needle = filter.trim().toLowerCase();
-  const matched = endpoints.filter((e) => {
-    if (methods.length > 0 && !methods.includes(e.method)) return false;
-    if (!needle) return true;
-    return (
-      e.path.toLowerCase().includes(needle) ||
-      e.method.toLowerCase().includes(needle) ||
-      e.tag.toLowerCase().includes(needle) ||
-      (e.summary?.toLowerCase().includes(needle) ?? false)
-    );
-  });
-
-  const byTag = new Map<string, Endpoint[]>();
-  for (const endpoint of matched) {
-    const list = byTag.get(endpoint.tag) ?? [];
-    list.push(endpoint);
-    byTag.set(endpoint.tag, list);
-  }
-
-  return [...byTag.entries()].map(([tag, list]) => ({ tag, endpoints: list }));
-}
