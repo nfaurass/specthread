@@ -1,1 +1,70 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-app-mono), ui-monospace, "SFMono-Regular", monospace;
+  --color-surface: #ffffff;
+  --color-canvas: #fbfdff;
+  --color-sidebar: #f7fbff;
+  --color-surface-muted: #fbfdff;
+  --color-surface-sunken: #f3f8fc;
+  --color-line: #d9e5ef;
+  --color-accent: #0284ff;
+  --color-accent-soft: #edf6ff;
+  --color-method-get: #22c55e;
+  --color-method-post: #3b82f6;
+  --color-method-put: #f59e0b;
+  --color-method-delete: #ef4444;
+  --color-method-patch: #8b5cf6;
+  --color-method-head: #06b6d4;
+  --color-method-options: #64748b;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: #292524;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+label[for],
+select:not(:disabled),
+summary,
+a[href] {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d3cabb transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #d3cabb;
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #bfb3a0;
+}
