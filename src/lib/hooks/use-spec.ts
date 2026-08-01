@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadSpec, SpecLoadError } from "@/lib/mock/petstore";
+import { SpecLoadError, specParser, toSpecMeta } from "@/core";
 import { loadPreferences, savePreferences } from "@/lib/storage";
 import type { Endpoint, SpecMeta } from "@/lib/types";
 
@@ -25,14 +25,10 @@ export function useSpec() {
     setLoading(true);
     setError(null);
     try {
-      const { endpoints, ...rest } = await loadSpec(value);
-      setEndpoints(endpoints);
-      setMeta({
-        ...rest,
-        endpointCount: endpoints.length,
-        tagCount: new Set(endpoints.map((e) => e.tag)).size
-      });
-      setBaseUrl(rest.servers[0]?.url ?? "");
+      const summary = await specParser.parseSpec(value);
+      setEndpoints(summary.endpoints);
+      setMeta(toSpecMeta(summary));
+      setBaseUrl(summary.servers[0]?.url ?? "");
       setSelectedId(null);
       savePreferences({ lastSpecInput: value });
     } catch (err) {
