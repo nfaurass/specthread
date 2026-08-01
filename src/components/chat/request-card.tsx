@@ -85,7 +85,7 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
     <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
       {/* Request line: method · copiable URL · run controls */}
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <MethodChip method={request.method} className="h-7 w-16" />
+        <MethodChip method={request.method} className="h-7 min-w-16" />
         <div className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-line bg-sidebar pl-2.5 pr-1">
           <code
             className="min-w-0 flex-1 truncate font-mono text-xs text-stone-800"
@@ -169,8 +169,8 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
         })}
       </div>
 
-      {/* Tab content — sized to fit, scrolls only when tall. */}
-      <div className="max-h-80 overflow-auto bg-sidebar">
+      {/* Tab content — floor matches the empty Body height so tabs don't jump. */}
+      <div className="max-h-80 min-h-16 overflow-auto bg-sidebar">
         {tab === "params" && <ParamEditor request={request} onEdit={onEdit} />}
 
         {tab === "body" &&
