@@ -1,12 +1,10 @@
 "use client";
 
-import { RotateCw, Settings2 } from "lucide-react";
-import Link from "next/link";
+import { RotateCw } from "lucide-react";
 import { useState } from "react";
 import {
   barButtonClass,
   barChipClass,
-  barIconButtonClass,
   barInputClass,
   barPrimaryClass
 } from "@/components/ui/control";
@@ -71,7 +69,6 @@ export function SpecLoader({
             baseUrl={baseUrl}
             onBaseUrlChange={onBaseUrlChange}
           />
-          <SettingsLink />
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -128,7 +125,6 @@ export function SpecLoader({
           />
         )}
 
-        <SettingsLink />
         <button type="button" onClick={onLoad} disabled={loading} className={barPrimaryClass}>
           {loading ? "Loading…" : "Load"}
         </button>
@@ -139,14 +135,6 @@ export function SpecLoader({
         </p>
       )}
     </div>
-  );
-}
-
-function SettingsLink() {
-  return (
-    <Link href="/settings" title="Settings" className={barIconButtonClass}>
-      <Settings2 size={15} />
-    </Link>
   );
 }
 

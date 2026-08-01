@@ -1,8 +1,9 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings2 } from "lucide-react";
 import Link from "next/link";
+import { barButtonClass } from "@/components/ui/control";
 
 interface HeaderProps {
-  /** When set, shows a back arrow on the left linking to this href. */
+  /** When set, shows a back arrow on the left linking to this href (a sub-page). */
   backHref?: string;
 }
 
@@ -19,6 +20,12 @@ export function Header({ backHref }: HeaderProps) {
         </Link>
       )}
       <span className="font-mono font-semibold text-stone-900">specthread</span>
+      {!backHref && (
+        <Link href="/settings" title="Settings" className={`absolute right-3 ${barButtonClass}`}>
+          <Settings2 size={14} />
+          Settings
+        </Link>
+      )}
     </header>
   );
 }

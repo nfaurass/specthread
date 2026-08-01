@@ -27,19 +27,19 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
       )}
     >
       <div className="flex flex-col gap-4">
-        <div>
-          <h3 className="text-sm font-semibold text-stone-800">{meta.title}</h3>
-          <p className="mt-0.5 font-mono text-[11px] text-stone-600">
-            {meta.version && `v${meta.version}`}
-            {meta.version && meta.openapiVersion && " · "}
-            {meta.openapiVersion && `OpenAPI ${meta.openapiVersion}`}
-          </p>
-        </div>
+        <div className="flex flex-col gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-stone-800">{meta.title}</h3>
+            <p className="mt-0.5 font-mono text-[11px] text-stone-600">
+              {meta.version && `v${meta.version}`}
+              {meta.version && meta.openapiVersion && " · "}
+              {meta.openapiVersion && `OpenAPI ${meta.openapiVersion}`}
+            </p>
+          </div>
 
-        {sourceUrl && (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="w-16 shrink-0 text-stone-600">Source</span>
-            <div className="flex min-w-0 items-center gap-1">
+          {sourceUrl && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="shrink-0 text-stone-600">Source</span>
               <a
                 href={sourceUrl}
                 target="_blank"
@@ -51,15 +51,15 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
               </a>
               <CopyButton value={sourceUrl} label="Copy spec URL" bare className="shrink-0" />
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {meta.description && (
-          <p className="text-xs leading-relaxed text-stone-700">{meta.description}</p>
+          <p className="text-xs leading-relaxed -mt-2 text-stone-700">{meta.description}</p>
         )}
 
         {hasInfo && (
-          <dl className="flex flex-col gap-1.5 text-xs">
+          <dl className="flex flex-col gap-1 text-xs">
             {meta.contact?.email && (
               <MetaRow label="Contact">
                 <a href={`mailto:${meta.contact.email}`} className="text-accent hover:underline">
