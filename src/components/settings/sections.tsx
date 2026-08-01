@@ -262,8 +262,8 @@ export function RequestsSection() {
   const setReq = (partial: Partial<typeof r>) => patch({ requests: { ...r, ...partial } });
 
   const setHeaders = (next: HeaderPair[]) => setReq({ defaultHeaders: next });
-  const setHeader = (i: number, partial: Partial<HeaderPair>) =>
-    setHeaders(r.defaultHeaders.map((h, idx) => (idx === i ? { ...h, ...partial } : h)));
+  const setHeader = (id: string, partial: Partial<HeaderPair>) =>
+    setHeaders(r.defaultHeaders.map((h) => (h.id === id ? { ...h, ...partial } : h)));
   const addHeader = () => setHeaders([...r.defaultHeaders, { id: newId(), name: "", value: "" }]);
   const removeHeader = (id: string) => setHeaders(r.defaultHeaders.filter((h) => h.id !== id));
 
@@ -274,7 +274,7 @@ export function RequestsSection() {
           <div key={h.id} className="flex items-center gap-2 px-4 py-3">
             <input
               value={h.name}
-              onChange={(e) => setHeader(r.defaultHeaders.indexOf(h), { name: e.target.value })}
+              onChange={(e) => setHeader(h.id, { name: e.target.value })}
               placeholder="Header"
               autoComplete="off"
               className={`${controlClass} flex-1 font-mono`}
@@ -282,7 +282,7 @@ export function RequestsSection() {
             />
             <input
               value={h.value}
-              onChange={(e) => setHeader(r.defaultHeaders.indexOf(h), { value: e.target.value })}
+              onChange={(e) => setHeader(h.id, { value: e.target.value })}
               placeholder="Value"
               autoComplete="off"
               className={`${controlClass} flex-1 font-mono`}
@@ -399,13 +399,6 @@ export function EndpointsSection() {
           id="method-filter"
           checked={e.showMethodFilter}
           onChange={(v) => setEp({ showMethodFilter: v })}
-        />
-      </SettingRow>
-      <SettingRow label="Collapse groups by default" htmlFor="collapse-default">
-        <Toggle
-          id="collapse-default"
-          checked={e.collapseGroupsByDefault}
-          onChange={(v) => setEp({ collapseGroupsByDefault: v })}
         />
       </SettingRow>
     </Section>
