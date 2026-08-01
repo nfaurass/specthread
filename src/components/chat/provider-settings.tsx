@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { Popover } from "@/components/ui/popover";
 import { useSettings } from "@/lib/settings/context";
+import { activeModel, usableModels } from "@/lib/settings/models";
 
 /**
  * Model picker shown under the composer. It only offers models whose provider
@@ -18,13 +19,8 @@ export function ProviderSettings() {
     [settings.providers]
   );
 
-  const usable = useMemo(
-    () =>
-      settings.models.filter((m) => (providerById.get(m.provider)?.apiKey ?? "").trim().length > 0),
-    [settings.models, providerById]
-  );
-
-  const active = usable.find((m) => m.id === settings.activeModelId) ?? usable[0];
+  const usable = useMemo(() => usableModels(settings), [settings]);
+  const active = activeModel(settings);
   const label = active?.label ?? "No model";
 
   return (

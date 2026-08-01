@@ -26,12 +26,12 @@ export function ProvidersSection() {
   return (
     <Section
       title="Providers"
-      description="Built-in and custom AI providers. Keys are saved to this browser's local storage — anyone with access to this device can read them."
+      description="Built-in and custom AI providers, with the API endpoint each one calls. Keys are saved to this browser's local storage — anyone with access to this device can read them."
     >
       <div className="grid grid-cols-[9rem_1fr_1fr_2rem] items-center gap-3 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-stone-500">
         <span>Provider</span>
         <span>API key</span>
-        <span>Base URL</span>
+        <span>Endpoint</span>
         <span />
       </div>
       {providers.map((p) => (
@@ -56,9 +56,9 @@ export function ProvidersSection() {
           <input
             value={p.baseUrl}
             onChange={(e) => setProvider(p.id, { baseUrl: e.target.value })}
-            placeholder="Optional override"
+            placeholder="https://api.provider.com"
             autoComplete="off"
-            aria-label={`${p.label} base URL`}
+            aria-label={`${p.label} API endpoint`}
             className={`${controlClass} w-full font-mono`}
           />
           <button

@@ -7,7 +7,7 @@ export interface ProviderProfile {
   /** Display name shown in the UI. */
   label: string;
   apiKey: string;
-  /** Optional base-URL override (proxy / self-host / Azure etc). */
+  /** The provider's API endpoint, shown and editable (proxy / self-host / Azure etc). */
   baseUrl: string;
 }
 
@@ -85,18 +85,25 @@ export const DEFAULT_SYSTEM_PROMPT = `You are Specthread, an API assistant groun
 
 export const DEFAULT_SETTINGS: Settings = {
   providers: [
-    { id: "anthropic", label: "Anthropic", apiKey: "", baseUrl: "" },
-    { id: "openai", label: "OpenAI", apiKey: "", baseUrl: "" },
-    { id: "google", label: "Google", apiKey: "", baseUrl: "" }
+    { id: "anthropic", label: "Anthropic", apiKey: "", baseUrl: "https://api.anthropic.com" },
+    { id: "openai", label: "OpenAI", apiKey: "", baseUrl: "https://api.openai.com/v1" },
+    {
+      id: "google",
+      label: "Google",
+      apiKey: "",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta"
+    },
+    { id: "mistral", label: "Mistral", apiKey: "", baseUrl: "https://api.mistral.ai/v1" }
   ],
+  // Cost-efficient tiers by default — not the heavyweight flagships.
   models: [
-    { id: "claude-opus-4-8", label: "Claude Opus 4.8", provider: "anthropic" },
-    { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", provider: "anthropic" },
     { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", provider: "anthropic" },
-    { id: "gpt-5", label: "GPT-5", provider: "openai" },
-    { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", provider: "google" }
+    { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", provider: "anthropic" },
+    { id: "gpt-5-mini", label: "GPT-5 mini", provider: "openai" },
+    { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", provider: "google" },
+    { id: "mistral-small-latest", label: "Mistral Small", provider: "mistral" }
   ],
-  activeModelId: "claude-opus-4-8",
+  activeModelId: "claude-haiku-4-5",
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
   generation: { temperature: 0.7, maxTokens: 1024 },
   chat: { sendOnEnter: true },

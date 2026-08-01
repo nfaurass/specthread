@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { type ReactNode, useEffect, useRef } from "react";
 import { ConversationMetrics } from "@/components/metrics/conversation-metrics";
 import { useSettings } from "@/lib/settings/context";
 import type { ChatMessage, ConversationMetrics as Metrics, ProposedRequest } from "@/lib/types";
@@ -15,6 +16,7 @@ interface ChatPaneProps {
   composerDisabled: boolean;
   composerPlaceholder: string;
   hasSpec: boolean;
+  modelReady: boolean;
   onComposerChange: (value: string) => void;
   onSend: () => void;
   onConfirm: (messageId: string) => void;
@@ -29,6 +31,7 @@ export function ChatPane({
   composerDisabled,
   composerPlaceholder,
   hasSpec,
+  modelReady,
   onComposerChange,
   onSend,
   onConfirm,
@@ -63,7 +66,7 @@ export function ChatPane({
         className="min-h-0 flex-1 overflow-y-auto px-6 pb-12"
       >
         {messages.length === 0 ? (
-          <EmptyState hasSpec={hasSpec} />
+          <EmptyState hasSpec={hasSpec} modelReady={modelReady} />
         ) : (
           <div className="mx-auto flex max-w-4xl flex-col gap-6 py-6">
             {messages.map((message) => (
@@ -93,17 +96,39 @@ export function ChatPane({
   );
 }
 
-function EmptyState({ hasSpec }: { hasSpec: boolean }) {
+function EmptyState({ hasSpec, modelReady }: { hasSpec: boolean; modelReady: boolean }) {
+  if (!hasSpec) {
+    return (
+      <EmptyMessage title="Load a spec to get started">
+        Once a spec is loaded, I can answer questions about its endpoints and propose concrete
+        requests — you stay in control of what actually runs.
+      </EmptyMessage>
+    );
+  }
+  if (!modelReady) {
+    return (
+      <EmptyMessage title="No model is ready yet">
+        Add an API key for a provider in{" "}
+        <Link href="/settings" className="font-medium text-accent hover:underline">
+          Settings
+        </Link>
+        , then pick a model under the message box to start chatting.
+      </EmptyMessage>
+    );
+  }
+  return (
+    <EmptyMessage title="Ask about the API">
+      Try “create a pet” or “list all orders”. I'll ground answers in the loaded endpoints and draft
+      a request you can confirm.
+    </EmptyMessage>
+  );
+}
+
+function EmptyMessage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
-      <p className="text-sm font-medium text-stone-600">
-        {hasSpec ? "Ask about the API" : "Load a spec to get started"}
-      </p>
-      <p className="max-w-sm text-xs leading-relaxed text-stone-600">
-        {hasSpec
-          ? "Try “create a pet” or “list all orders”. I'll ground answers in the loaded endpoints and draft a request you can confirm."
-          : "Once a spec is loaded, I can answer questions about its endpoints and propose concrete requests — you stay in control of what actually runs."}
-      </p>
+      <p className="text-sm font-medium text-stone-600">{title}</p>
+      <p className="max-w-sm text-xs leading-relaxed text-stone-600">{children}</p>
     </div>
   );
 }

@@ -57,7 +57,8 @@ export function ChatComposer({
           rows={1}
           placeholder={placeholder}
           autoComplete="off"
-          className="w-full resize-none bg-transparent p-1 text-sm leading-relaxed outline-none placeholder:text-stone-600 disabled:opacity-60"
+          disabled={disabled}
+          className="w-full resize-none bg-transparent p-1 text-sm leading-relaxed outline-none placeholder:text-stone-600 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <div className="mt-1.5 flex items-center justify-between">
           <ProviderSettings />

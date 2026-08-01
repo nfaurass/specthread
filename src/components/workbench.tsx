@@ -11,6 +11,7 @@ import { useChat } from "@/lib/hooks/use-chat";
 import { useSpec } from "@/lib/hooks/use-spec";
 import { computeConversationMetrics } from "@/lib/metrics";
 import { useSettings } from "@/lib/settings/context";
+import { activeModel } from "@/lib/settings/models";
 import type { Endpoint } from "@/lib/types";
 
 export function Workbench() {
@@ -22,8 +23,18 @@ export function Workbench() {
     [settings, spec.baseUrl]
   );
   const executionPolicy = useMemo(() => executionPolicyFromSettings(settings), [settings]);
+  // A conversation can only start once a model is actually runnable (keyed provider).
+  const modelReady = useMemo(() => activeModel(settings) !== undefined, [settings]);
+  const canChat = spec.hasSpec && modelReady;
+
   const chat = useChat({ endpoints: spec.endpoints, requestContext, executionPolicy });
   const metrics = useMemo(() => computeConversationMetrics(chat.messages), [chat.messages]);
+
+  const composerPlaceholder = !spec.hasSpec
+    ? "Load a spec to start chatting…"
+    : modelReady
+      ? "Ask about the API…"
+      : "Add a provider API key in Settings to start…";
 
   const { setSelectedId } = spec;
   const { setComposerValue } = chat;
@@ -68,11 +79,10 @@ export function Workbench() {
           metrics={metrics}
           runningMessageId={chat.runningMessageId}
           composerValue={chat.composerValue}
-          composerDisabled={chat.streaming}
-          composerPlaceholder={
-            spec.hasSpec ? "Ask about the API…" : "Load a spec to start chatting…"
-          }
+          composerDisabled={chat.streaming || !canChat}
+          composerPlaceholder={composerPlaceholder}
           hasSpec={spec.hasSpec}
+          modelReady={modelReady}
           onComposerChange={chat.setComposerValue}
           onSend={() => void chat.send()}
           onConfirm={chat.confirm}
