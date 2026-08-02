@@ -29,18 +29,23 @@ export function computeConversationMetrics(messages: ChatMessage[]): Conversatio
       estPromptTokens += estimateTokens(m.text);
     } else {
       assistantMessages += 1;
-      estCompletionTokens += estimateTokens(m.text);
+      for (const part of m.parts ?? []) {
+        if (part.type === "text") {
+          estCompletionTokens += estimateTokens(part.text);
+          continue;
+        }
+        proposedRequests += 1;
+        if (part.result) {
+          executedRequests += 1;
+          totalResponseBytes += part.result.sizeBytes;
+          latencies.push(part.result.durationMs);
+        }
+      }
     }
     if (m.usage) {
       hasRealUsage = true;
       realPromptTokens += m.usage.inputTokens;
       realCompletionTokens += m.usage.outputTokens;
-    }
-    if (m.request) proposedRequests += 1;
-    if (m.result) {
-      executedRequests += 1;
-      totalResponseBytes += m.result.sizeBytes;
-      latencies.push(m.result.durationMs);
     }
   }
 
