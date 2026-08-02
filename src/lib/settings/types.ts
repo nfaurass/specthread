@@ -108,7 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   activeModelId: "claude-haiku-4-5",
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
-  generation: { temperature: 0.7, maxTokens: 1024 },
+  generation: { temperature: 0.7, maxTokens: 4096 },
   chat: { sendOnEnter: true },
   metrics: { show: true, messages: true, tokens: true, requests: true, latency: true },
   endpoints: { groupByTag: true, showMethodFilter: true },
@@ -118,7 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
     authHeaderValue: "",
     credentials: {},
     timeoutMs: 8000,
-    maxResponseKb: 512,
+    maxResponseKb: 2048,
     rejectPrivateHosts: true
   }
 };

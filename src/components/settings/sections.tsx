@@ -220,12 +220,17 @@ export function PromptSection() {
           className={`${controlClass} w-24`}
         />
       </SettingRow>
-      <SettingRow label="Max tokens" description="Cap on the response length." htmlFor="max-tokens">
+      <SettingRow
+        label="Max tokens"
+        description="Cap on the response length. Raise it if long answers get cut off."
+        htmlFor="max-tokens"
+      >
         <input
           id="max-tokens"
           type="number"
-          min={1}
-          step={1}
+          min={256}
+          max={32000}
+          step={256}
           value={settings.generation.maxTokens}
           onChange={(e) => setGen({ maxTokens: Number(e.target.value) })}
           autoComplete="off"
