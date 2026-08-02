@@ -408,7 +408,7 @@ function ParamEditor({
         return (
           <div key={key} className="flex flex-col gap-1 px-3 py-2">
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
-              <span className="font-mono font-semibold text-stone-800">{p.name}</span>
+              <span className="break-all font-mono font-semibold text-stone-800">{p.name}</span>
               <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] text-stone-600">
                 {p.location}
               </span>
@@ -420,7 +420,9 @@ function ParamEditor({
               )}
             </div>
             {p.description && (
-              <p className="text-[11px] leading-relaxed text-stone-600">{p.description}</p>
+              <p className="break-words text-[11px] leading-relaxed text-stone-600">
+                {p.description}
+              </p>
             )}
             <input
               value={value}

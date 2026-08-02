@@ -106,13 +106,17 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
             <div className="flex flex-col gap-2">
               {meta.schemas.map((schema) => (
                 <details key={schema.name} className="rounded-lg border border-line bg-sidebar">
-                  <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-stone-800">
-                    <span className="font-mono">{schema.name}</span>
-                    {schema.description && (
-                      <span className="truncate font-sans font-normal text-stone-600">
-                        {schema.description}
+                  <summary className="cursor-pointer px-3 py-2 text-xs">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="break-words font-mono font-medium text-stone-800">
+                        {schema.name}
                       </span>
-                    )}
+                      {schema.description && (
+                        <span className="line-clamp-2 break-words font-sans font-normal text-stone-600">
+                          {schema.description}
+                        </span>
+                      )}
+                    </div>
                   </summary>
                   <CodeBlock
                     code={JSON.stringify(schema.example, null, 2)}
