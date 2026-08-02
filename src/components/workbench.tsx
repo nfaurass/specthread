@@ -15,7 +15,7 @@ import { useChat } from "@/lib/hooks/use-chat";
 import { useSpec } from "@/lib/hooks/use-spec";
 import { computeConversationMetrics } from "@/lib/metrics";
 import { useSettings } from "@/lib/settings/context";
-import type { Endpoint } from "@/lib/types";
+import type { Endpoint, SchemaInfo } from "@/lib/types";
 
 export function Workbench() {
   const { settings } = useSettings();
@@ -31,7 +31,14 @@ export function Workbench() {
   const modelReady = chatConfig !== null;
   const canChat = spec.hasSpec && modelReady;
 
-  const chat = useChat({ endpoints: spec.endpoints, requestContext, executionPolicy, chatConfig });
+  const schemas = useMemo(() => spec.meta?.schemas ?? [], [spec.meta]);
+  const chat = useChat({
+    endpoints: spec.endpoints,
+    schemas,
+    requestContext,
+    executionPolicy,
+    chatConfig
+  });
   const metrics = useMemo(() => computeConversationMetrics(chat.messages), [chat.messages]);
 
   const composerPlaceholder = !spec.hasSpec
@@ -50,6 +57,9 @@ export function Workbench() {
     },
     [setSelectedId]
   );
+  const handleSelectSchema = useCallback((schema: SchemaInfo) => {
+    composerRef.current?.insertSchemaReference(schema);
+  }, []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
@@ -72,9 +82,11 @@ export function Workbench() {
           <EndpointList
             endpoints={spec.endpoints}
             tags={spec.meta?.tags ?? []}
+            schemas={spec.meta?.schemas ?? []}
             selectedId={spec.selectedId}
             collapsedTags={spec.collapsedTags}
             onSelect={handleSelectEndpoint}
+            onSelectSchema={handleSelectSchema}
             onToggleTag={spec.toggleTag}
           />
         </aside>

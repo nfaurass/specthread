@@ -20,7 +20,9 @@ export const httpChatEngine: ChatEngine = {
         body: JSON.stringify({
           text: input.text,
           endpoints: input.endpoints,
+          schemas: input.schemas,
           references: input.references ?? [],
+          schemaReferences: input.schemaReferences ?? [],
           context: input.context,
           history: input.history,
           config: input.config

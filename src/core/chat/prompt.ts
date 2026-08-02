@@ -1,5 +1,17 @@
 import type { ModelMessage } from "ai";
-import type { ChatMessage, Endpoint, ExecuteResult, ProposedRequest } from "@/lib/types";
+import type {
+  ChatMessage,
+  Endpoint,
+  ExecuteResult,
+  ProposedRequest,
+  SchemaInfo
+} from "@/lib/types";
+
+/** Full detail for a referenced schema: name, description, and an example shape. */
+function describeSchema(schema: SchemaInfo): string {
+  const head = `#${schema.name}${schema.description ? ` — ${schema.description}` : ""}`;
+  return `${head}\n  example: ${clip(JSON.stringify(schema.example), 1200)}`;
+}
 
 /** Summarize a run result for the model: text/JSON inline, media as a short note. */
 function describeResult(result: ExecuteResult): string {
@@ -35,7 +47,9 @@ function describeEndpoint(endpoint: Endpoint): string {
 export function buildSystemPrompt(
   systemPrompt: string,
   endpoints: Endpoint[],
-  references: Endpoint[] | undefined
+  references: Endpoint[] | undefined,
+  schemas: SchemaInfo[] = [],
+  schemaReferences: SchemaInfo[] = []
 ): string {
   const index = endpoints
     .map((e) => `- ${e.method} ${e.path}${e.summary ? ` — ${e.summary}` : ""}`)
@@ -48,18 +62,38 @@ export function buildSystemPrompt(
     index || "(none)"
   ];
 
+  if (schemas.length > 0) {
+    const schemaIndex = schemas
+      .map((s) => `- #${s.name}${s.description ? ` — ${s.description}` : ""}`)
+      .join("\n");
+    sections.push(
+      "",
+      "Named schemas in the spec (fetch a shape with getSchemaDetails when needed):",
+      schemaIndex
+    );
+  }
+
   if (references && references.length > 0) {
     sections.push(
       "",
-      "The user referenced these — prioritize them (full details below, no lookup needed):",
+      "The user referenced these endpoints — prioritize them (full details below, no lookup needed):",
       references.map(describeEndpoint).join("\n\n")
+    );
+  }
+
+  if (schemaReferences.length > 0) {
+    sections.push(
+      "",
+      "The user referenced these schemas — prioritize them (shapes below, no lookup needed):",
+      schemaReferences.map(describeSchema).join("\n\n")
     );
   }
 
   sections.push(
     "",
     "Rules:",
-    "- Reference an endpoint inline as a backticked `METHOD /path` (e.g. `GET /pets/{petId}`), so it renders as a colored chip. Never put an endpoint reference in a fenced code block, and never write a full request (URL, headers, body, or JSON) as text.",
+    "- Reference an endpoint inline as a backticked `METHOD /path` (e.g. `GET /pets/{petId}`) and a schema as `#SchemaName` (e.g. `#Pet`), so each renders as a colored chip. Never put a reference in a fenced code block, and never write a full request (URL, headers, body, or JSON) as text.",
+    "- To explain or use a schema whose shape you don't already have, call getSchemaDetails (name) SILENTLY first — same as endpoint lookups, no narration.",
     "- Only call the proposeRequest tool when the user clearly wants to run or try a concrete request AND you are confident which endpoint and inputs to use. If you are unsure, or the question is conceptual/explanatory, do NOT propose — explain and reference endpoints inline instead. When in doubt, ask a brief clarifying question rather than guessing a request.",
     "- When the user asks for several things (e.g. create a user, then fetch it, then delete it), answer in ONE message: write a short line introducing the first step and emit a proposeRequest for it, then the next line and its proposeRequest, and so on — all in the same reply. Emit one proposeRequest per request. Once you have proposed the requests your turn is complete; do NOT repeat a request you already proposed, and do NOT restate them afterward.",
     "- Before proposing a request for an endpoint, call the getEndpointDetails tool (method, path) to fetch its exact parameters and example request body, then build the request to match that shape. Never invent, rename, or drop required fields. (Endpoints already shown with full details above don't need a lookup.)",

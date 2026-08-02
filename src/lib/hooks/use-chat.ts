@@ -7,7 +7,13 @@ import {
   type RequestContext
 } from "@/core";
 import { prepareMessage } from "@/lib/references";
-import type { AssistantPart, ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
+import type {
+  AssistantPart,
+  ChatMessage,
+  Endpoint,
+  ProposedRequest,
+  SchemaInfo
+} from "@/lib/types";
 
 let idCounter = 0;
 // A per-load random suffix so a module reset (Fast Refresh) can't re-issue an id
@@ -55,13 +61,20 @@ function withRequestPart(
 
 interface UseChatParams {
   endpoints: Endpoint[];
+  schemas: SchemaInfo[];
   requestContext: RequestContext;
   executionPolicy: ExecutionPolicy;
   chatConfig: ChatConfig | null;
 }
 
 /** Owns the conversation: message list, the composer, streaming, and execution. */
-export function useChat({ endpoints, requestContext, executionPolicy, chatConfig }: UseChatParams) {
+export function useChat({
+  endpoints,
+  schemas,
+  requestContext,
+  executionPolicy,
+  chatConfig
+}: UseChatParams) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [composerValue, setComposerValue] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -80,7 +93,7 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
 
   const send = useCallback(async () => {
     if (streaming || !chatConfig) return;
-    const prepared = prepareMessage(composerValue, endpoints);
+    const prepared = prepareMessage(composerValue, endpoints, schemas);
     if (prepared.isEmpty) return;
 
     const history = messagesRef.current;
@@ -104,7 +117,9 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
       for await (const event of chatEngine.sendTurn({
         text: prepared.text,
         endpoints,
+        schemas,
         references: prepared.references,
+        schemaReferences: prepared.schemaReferences,
         context: requestContext,
         history,
         config: chatConfig
@@ -150,7 +165,7 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
       prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, error, usage } : m))
     );
     setStreaming(false);
-  }, [composerValue, streaming, endpoints, requestContext, chatConfig]);
+  }, [composerValue, streaming, endpoints, schemas, requestContext, chatConfig]);
 
   // Runs (or re-runs) a proposed request part. Re-running overwrites the previous
   // result; only one request runs at a time across the whole conversation.

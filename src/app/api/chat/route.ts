@@ -4,12 +4,14 @@ import { buildSystemPrompt, toModelMessages } from "@/core/chat/prompt";
 import { resolveModel } from "@/core/chat/providers";
 import type { ChatConfig, RequestContext } from "@/core/context";
 import { buildRequestFromProposal, type RequestProposal } from "@/core/request";
-import type { ChatMessage, Endpoint } from "@/lib/types";
+import type { ChatMessage, Endpoint, SchemaInfo } from "@/lib/types";
 
 interface ChatPayload {
   text: string;
   endpoints: Endpoint[];
+  schemas?: SchemaInfo[];
   references?: Endpoint[];
+  schemaReferences?: SchemaInfo[];
   context: RequestContext;
   history: ChatMessage[];
   config: ChatConfig;
@@ -42,6 +44,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const { text, endpoints, references, context, history, config } = payload;
+  const schemas = payload.schemas ?? [];
+  const schemaReferences = payload.schemaReferences ?? [];
   if (!config?.apiKey?.trim()) {
     return Response.json(
       { error: "No API key is configured for the selected model." },
@@ -84,6 +88,26 @@ export async function POST(request: Request): Promise<Response> {
     }
   });
 
+  // On-demand schema lookup: the model pulls a named object's shape (an example
+  // instance) only when it needs it, mirroring getEndpointDetails.
+  const getSchemaDetails = tool({
+    description:
+      "Fetch the shape (an example instance) of one named schema/object from the loaded spec. Call this when you need a schema's fields to explain it or build a request body.",
+    inputSchema: z.object({
+      name: z.string().describe("The schema name, e.g. Pet")
+    }),
+    execute: async ({ name }) => {
+      const schema = schemas.find((s) => s.name === name);
+      if (!schema) return { found: false, message: `No schema named ${name} in the spec.` };
+      return {
+        found: true,
+        name: schema.name,
+        description: schema.description ?? null,
+        example: schema.example
+      };
+    }
+  });
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -93,9 +117,15 @@ export async function POST(request: Request): Promise<Response> {
       try {
         const result = streamText({
           model,
-          system: buildSystemPrompt(config.systemPrompt, endpoints, references),
+          system: buildSystemPrompt(
+            config.systemPrompt,
+            endpoints,
+            references,
+            schemas,
+            schemaReferences
+          ),
           messages: toModelMessages(history, text),
-          tools: { getEndpointDetails, proposeRequest: proposeRequestTool },
+          tools: { getEndpointDetails, getSchemaDetails, proposeRequest: proposeRequestTool },
           // Multi-step only covers the silent lookup phase (getEndpointDetails
           // has an executor). The turn ends as soon as the model emits a
           // proposeRequest (no executor) or a text-only step, so it can't loop.
@@ -114,6 +144,9 @@ export async function POST(request: Request): Promise<Response> {
             if (part.toolName === "getEndpointDetails") {
               const input = part.input as { method: string; path: string };
               emit({ type: "reasoning", lookup: `${input.method.toUpperCase()} ${input.path}` });
+            } else if (part.toolName === "getSchemaDetails") {
+              const input = part.input as { name: string };
+              emit({ type: "reasoning", lookup: `#${input.name}` });
             } else if (part.toolName === "proposeRequest") {
               emit({
                 type: "request",

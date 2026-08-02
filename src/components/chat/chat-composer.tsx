@@ -2,15 +2,21 @@
 
 import { ArrowUp } from "lucide-react";
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
-import { methodPillClass } from "@/components/endpoints/method-chip";
+import { methodPillClass, SCHEMA_PILL_CLASS } from "@/components/endpoints/method-chip";
 import { ConversationMetrics } from "@/components/metrics/conversation-metrics";
-import { parseComposer, referenceToken, TOKEN_AT_END } from "@/lib/references";
+import {
+  parseComposer,
+  referenceToken,
+  schemaReferenceToken,
+  TOKEN_AT_END
+} from "@/lib/references";
 import { useSettings } from "@/lib/settings/context";
-import type { Endpoint, ConversationMetrics as Metrics } from "@/lib/types";
+import type { Endpoint, ConversationMetrics as Metrics, SchemaInfo } from "@/lib/types";
 import { ProviderSettings } from "./provider-settings";
 
 export interface ComposerHandle {
   insertReference: (endpoint: Endpoint) => void;
+  insertSchemaReference: (schema: SchemaInfo) => void;
 }
 
 interface ChatComposerProps {
@@ -40,27 +46,27 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
   const backdropRef = useRef<HTMLDivElement>(null);
   const pendingCaret = useRef<number | null>(null);
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      insertReference(endpoint: Endpoint) {
-        const el = textareaRef.current;
-        if (!el) return;
-        const start = el.selectionStart ?? el.value.length;
-        const end = el.selectionEnd ?? el.value.length;
-        const before = el.value.slice(0, start);
-        const after = el.value.slice(end);
-        // Pad so the token never glues onto an adjacent word.
-        const lead = before.length > 0 && !/\s$/.test(before) ? " " : "";
-        const trail = after.length === 0 || !/^\s/.test(after) ? " " : "";
-        const insertion = `${lead}${referenceToken(endpoint)}${trail}`;
-        pendingCaret.current = before.length + insertion.length;
-        onChange(before + insertion + after);
-        el.focus();
-      }
-    }),
-    [onChange]
-  );
+  useImperativeHandle(ref, () => {
+    // Insert a token at the caret, padded so it never glues onto adjacent text.
+    const insertToken = (token: string) => {
+      const el = textareaRef.current;
+      if (!el) return;
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      const before = el.value.slice(0, start);
+      const after = el.value.slice(end);
+      const lead = before.length > 0 && !/\s$/.test(before) ? " " : "";
+      const trail = after.length === 0 || !/^\s/.test(after) ? " " : "";
+      const insertion = `${lead}${token}${trail}`;
+      pendingCaret.current = before.length + insertion.length;
+      onChange(before + insertion + after);
+      el.focus();
+    };
+    return {
+      insertReference: (endpoint: Endpoint) => insertToken(referenceToken(endpoint)),
+      insertSchemaReference: (schema: SchemaInfo) => insertToken(schemaReferenceToken(schema))
+    };
+  }, [onChange]);
 
   // Auto-grow, restore the caret after a programmatic insert, and keep the
   // backdrop scrolled in step with the textarea.
@@ -170,11 +176,10 @@ function Highlighted({ value }: { value: string }) {
           return <span key={key}>{segment.text}</span>;
         }
         offset += segment.raw.length;
+        const tone =
+          segment.type === "endpoint" ? methodPillClass(segment.method) : SCHEMA_PILL_CLASS;
         return (
-          <span
-            key={key}
-            className={`box-decoration-clone rounded ${methodPillClass(segment.method)}`}
-          >
+          <span key={key} className={`box-decoration-clone rounded ${tone}`}>
             {segment.raw}
           </span>
         );

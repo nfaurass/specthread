@@ -3,18 +3,20 @@
 import type { ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { methodPillClass } from "@/components/endpoints/method-chip";
+import { methodPillClass, SCHEMA_PILL_CLASS } from "@/components/endpoints/method-chip";
 
-/** Inline code that reads as `METHOD /path` is colored like a reference chip. */
+/** Inline code reading as `METHOD /path` or `#Schema` is colored like a reference chip. */
 function InlineCode({ children }: { children?: ReactNode }) {
   const text = String(children);
   const method = text.match(/^([A-Z]+)\s\/\S*$/)?.[1];
+  const isSchema = /^#[A-Za-z0-9_.-]+$/.test(text);
+  const tone = method
+    ? methodPillClass(method)
+    : isSchema
+      ? SCHEMA_PILL_CLASS
+      : "bg-surface-sunken text-stone-700";
   return (
-    <code
-      className={`whitespace-nowrap rounded px-1 py-0.5 font-mono text-[0.85em] ${
-        method ? methodPillClass(method) : "bg-surface-sunken text-stone-700"
-      }`}
-    >
+    <code className={`whitespace-nowrap rounded px-1 py-0.5 font-mono text-[0.85em] ${tone}`}>
       {children}
     </code>
   );
