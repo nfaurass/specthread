@@ -13,8 +13,11 @@ export function estimateTokens(text: string): number {
 export function computeConversationMetrics(messages: ChatMessage[]): ConversationMetrics {
   let userMessages = 0;
   let assistantMessages = 0;
-  let promptTokens = 0;
-  let completionTokens = 0;
+  let estPromptTokens = 0;
+  let estCompletionTokens = 0;
+  let realPromptTokens = 0;
+  let realCompletionTokens = 0;
+  let hasRealUsage = false;
   let proposedRequests = 0;
   let executedRequests = 0;
   let totalResponseBytes = 0;
@@ -23,10 +26,15 @@ export function computeConversationMetrics(messages: ChatMessage[]): Conversatio
   for (const m of messages) {
     if (m.role === "user") {
       userMessages += 1;
-      promptTokens += estimateTokens(m.text);
+      estPromptTokens += estimateTokens(m.text);
     } else {
       assistantMessages += 1;
-      completionTokens += estimateTokens(m.text);
+      estCompletionTokens += estimateTokens(m.text);
+    }
+    if (m.usage) {
+      hasRealUsage = true;
+      realPromptTokens += m.usage.inputTokens;
+      realCompletionTokens += m.usage.outputTokens;
     }
     if (m.request) proposedRequests += 1;
     if (m.result) {
@@ -35,6 +43,10 @@ export function computeConversationMetrics(messages: ChatMessage[]): Conversatio
       latencies.push(m.result.durationMs);
     }
   }
+
+  // Prefer real provider usage (what you're actually billed) once available.
+  const promptTokens = hasRealUsage ? realPromptTokens : estPromptTokens;
+  const completionTokens = hasRealUsage ? realCompletionTokens : estCompletionTokens;
 
   const avgLatencyMs = latencies.length
     ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length)
