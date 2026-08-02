@@ -1,9 +1,28 @@
 import type { Endpoint, HttpMethod, ProposedRequest, RequestTarget } from "@/lib/types";
 import type { RequestContext } from "../context";
+import { applyAuthChoice, buildAuthOptions, initialAuthChoice } from "./auth";
 import { cookieHeader, initialParamValues, paramKey, renderUrl } from "./params";
 
 /** Used when no base URL is configured, so a proposed request stays concrete. */
 const FALLBACK_BASE_URL = "https://api.example.com";
+
+/**
+ * Attach the spec's security to a freshly-built request: resolve the endpoint's
+ * auth options, apply the best-credentialed one, and keep the rest for the card's
+ * selector. A no-op when the endpoint declares no (usable) auth.
+ */
+function withSpecAuth(
+  request: ProposedRequest,
+  endpoint: Endpoint | undefined,
+  context: RequestContext
+): ProposedRequest {
+  const options = buildAuthOptions(endpoint, context.securitySchemes, context.credentials);
+  if (options.length === 0) return request;
+  return applyAuthChoice(
+    { ...request, authOptions: options, authChoice: 0 },
+    initialAuthChoice(options)
+  );
+}
 
 /** A user-editable draft of a proposed request, straight from the edit form. */
 export interface RequestDraft {
@@ -56,16 +75,20 @@ export function buildRequest(endpoint: Endpoint, context: RequestContext): Propo
     headers[context.auth.name.trim() || "Authorization"] = context.auth.value;
   }
 
-  return {
-    method: endpoint.method,
-    url: renderUrl(target, endpoint.parameters, values),
-    headers,
-    body: endpoint.exampleBody,
-    rationale: endpoint.summary,
-    parameters: endpoint.parameters,
-    target,
-    paramValues: values
-  };
+  return withSpecAuth(
+    {
+      method: endpoint.method,
+      url: renderUrl(target, endpoint.parameters, values),
+      headers,
+      body: endpoint.exampleBody,
+      rationale: endpoint.summary,
+      parameters: endpoint.parameters,
+      target,
+      paramValues: values
+    },
+    endpoint,
+    context
+  );
 }
 
 /** The model's proposeRequest tool call, before we ground it in the target context. */
@@ -118,16 +141,20 @@ export function buildRequestFromProposal(
   }
   const search = new URLSearchParams(proposal.query ?? {}).toString();
 
-  return {
-    method,
-    url: `${base}${path}${search ? `?${search}` : ""}`,
-    headers,
-    body: proposal.body,
-    rationale: proposal.rationale ?? endpoint?.summary,
-    parameters: endpoint?.parameters,
-    target: { baseUrl: base, pathTemplate: proposal.path },
-    paramValues: values
-  } satisfies ProposedRequest;
+  return withSpecAuth(
+    {
+      method,
+      url: `${base}${path}${search ? `?${search}` : ""}`,
+      headers,
+      body: proposal.body,
+      rationale: proposal.rationale ?? endpoint?.summary,
+      parameters: endpoint?.parameters,
+      target: { baseUrl: base, pathTemplate: proposal.path },
+      paramValues: values
+    },
+    endpoint,
+    context
+  );
 }
 
 /** Validate + parse an edited draft back into a request. Never throws. */

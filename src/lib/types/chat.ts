@@ -1,5 +1,22 @@
 import type { HttpMethod, Parameter } from "./http";
 
+/**
+ * One selectable authentication alternative for a request, already materialized
+ * into the header/query/cookie additions it contributes. When an endpoint accepts
+ * several schemes (OR), each becomes an option the user can switch between.
+ */
+export interface RequestAuthOption {
+  /** The scheme keys ANDed together in this alternative. */
+  schemes: string[];
+  /** Human label for the selector, e.g. `bearerAuth` or `appId + apiKey`. */
+  label: string;
+  /** True when every scheme in this option has a credential filled in. */
+  satisfied: boolean;
+  headers: Record<string, string>;
+  query: Record<string, string>;
+  cookies: Record<string, string>;
+}
+
 /** Structured source for rebuilding a request's `url` from editable param values. */
 export interface RequestTarget {
   /** Origin + base path the operation lives under, e.g. `https://host/api/v3`. */
@@ -25,6 +42,10 @@ export interface ProposedRequest {
   target?: RequestTarget;
   /** Current per-parameter values, keyed `${location}:${name}`. */
   paramValues?: Record<string, string>;
+  /** Auth alternatives the spec allows for this endpoint (empty when none apply). */
+  authOptions?: RequestAuthOption[];
+  /** Index into `authOptions` of the alternative currently applied. */
+  authChoice?: number;
 }
 
 /** The outcome of actually executing a proposed request (mocked for now). */

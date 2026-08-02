@@ -1,4 +1,4 @@
-import type { Provider } from "@/lib/types";
+import type { Credentials, Provider } from "@/lib/types";
 
 /** A configured AI provider — a built-in or a user-added custom one. */
 export interface ProviderProfile {
@@ -49,8 +49,11 @@ export interface HeaderPair {
 /** Request execution + auth defaults. Timeout/size/SSRF apply once the backend lands. */
 export interface RequestSettings {
   defaultHeaders: HeaderPair[];
+  /** Manual header/value fallback for specs that declare no security scheme. */
   authHeaderName: string;
   authHeaderValue: string;
+  /** Per-scheme credentials for spec-declared auth, keyed by the scheme's key. */
+  credentials: Credentials;
   timeoutMs: number;
   maxResponseKb: number;
   rejectPrivateHosts: boolean;
@@ -113,6 +116,7 @@ export const DEFAULT_SETTINGS: Settings = {
     defaultHeaders: [],
     authHeaderName: "Authorization",
     authHeaderValue: "",
+    credentials: {},
     timeoutMs: 8000,
     maxResponseKb: 512,
     rejectPrivateHosts: true

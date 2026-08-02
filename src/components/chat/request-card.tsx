@@ -6,6 +6,8 @@ import { MethodChip } from "@/components/endpoints/method-chip";
 import { CodeBlock } from "@/components/ui/code-block";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
+  activeAuthOption,
+  applyAuthChoice,
   applyParamValues,
   initialParamValues,
   paramKey,
@@ -137,6 +139,8 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
       {request.rationale && (
         <p className="px-3 pb-2 text-xs leading-relaxed text-stone-600">{request.rationale}</p>
       )}
+
+      <AuthBar request={request} onEdit={onEdit} />
 
       {hasParamError && (
         <p className="px-3 pb-2 text-xs text-method-delete">
@@ -369,6 +373,55 @@ function RequestEditor({
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <div className="px-3 py-6 text-center text-xs text-stone-600">{children}</div>;
+}
+
+/**
+ * Spec-driven auth for the request: shows which scheme is applied, lets the user
+ * pick between alternatives when the endpoint accepts several (OR), and nudges
+ * them to the Target API config when the chosen scheme has no credential yet.
+ */
+function AuthBar({
+  request,
+  onEdit
+}: {
+  request: ProposedRequest;
+  onEdit: (request: ProposedRequest) => void;
+}) {
+  const options = request.authOptions ?? [];
+  if (options.length === 0) return null;
+
+  const choice = request.authChoice ?? 0;
+  const active = activeAuthOption(request);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-[11px]">
+      <span className="font-medium text-stone-500">Auth</span>
+      {options.length > 1 ? (
+        <select
+          value={choice}
+          onChange={(e) => onEdit(applyAuthChoice(request, Number(e.target.value)))}
+          aria-label="Authentication scheme"
+          className="rounded-md border border-line bg-surface px-1.5 py-1 font-mono text-[11px] outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
+        >
+          {options.map((o, i) => (
+            <option key={o.label} value={i}>
+              {o.label}
+              {o.satisfied ? "" : " — no credential"}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-stone-600">
+          {active?.label}
+        </span>
+      )}
+      {active && !active.satisfied && (
+        <span className="text-method-delete">
+          No credential — add it in Target API (the key icon).
+        </span>
+      )}
+    </div>
+  );
 }
 
 /**

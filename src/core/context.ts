@@ -1,7 +1,8 @@
 import { activeModel } from "@/lib/settings/models";
 import type { HeaderPair, Settings } from "@/lib/settings/types";
+import type { Credentials, SecurityScheme } from "@/lib/types";
 
-/** A reusable auth header pre-filled onto proposed requests. */
+/** A reusable auth header pre-filled onto proposed requests (manual fallback). */
 export interface AuthHeader {
   name: string;
   value: string;
@@ -11,7 +12,12 @@ export interface AuthHeader {
 export interface RequestContext {
   baseUrl: string;
   defaultHeaders: HeaderPair[];
+  /** Manual header/value fallback, applied when the spec declares no scheme. */
   auth?: AuthHeader;
+  /** The loaded spec's declared security schemes. */
+  securitySchemes: SecurityScheme[];
+  /** User-entered credentials per scheme, used to fill in spec-declared auth. */
+  credentials: Credentials;
 }
 
 /** Guards the execute proxy enforces once a request actually fires. */
@@ -22,13 +28,19 @@ export interface ExecutionPolicy {
 }
 
 /** Single mapping from persisted settings to the request-building context. */
-export function requestContextFromSettings(settings: Settings, baseUrl: string): RequestContext {
-  const { authHeaderName, authHeaderValue, defaultHeaders } = settings.requests;
+export function requestContextFromSettings(
+  settings: Settings,
+  baseUrl: string,
+  securitySchemes: SecurityScheme[] = []
+): RequestContext {
+  const { authHeaderName, authHeaderValue, defaultHeaders, credentials } = settings.requests;
   const hasAuth = authHeaderValue.trim().length > 0;
   return {
     baseUrl,
     defaultHeaders,
-    auth: hasAuth ? { name: authHeaderName, value: authHeaderValue } : undefined
+    auth: hasAuth ? { name: authHeaderName, value: authHeaderValue } : undefined,
+    securitySchemes,
+    credentials
   };
 }
 

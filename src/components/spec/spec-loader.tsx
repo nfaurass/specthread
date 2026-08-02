@@ -66,6 +66,7 @@ export function SpecLoader({
           />
           <ApiConfig
             servers={specMeta.servers}
+            securitySchemes={specMeta.securitySchemes}
             baseUrl={baseUrl}
             onBaseUrlChange={onBaseUrlChange}
           />

@@ -30,7 +30,8 @@ export function initialParamValues(parameters: Parameter[]): Record<string, stri
 export function renderUrl(
   target: RequestTarget,
   parameters: Parameter[],
-  values: Record<string, string>
+  values: Record<string, string>,
+  extraQuery: Record<string, string> = {}
 ): string {
   let path = target.pathTemplate;
   const query = new URLSearchParams();
@@ -43,6 +44,9 @@ export function renderUrl(
       query.set(param.name, value);
     }
   }
+  for (const [name, value] of Object.entries(extraQuery)) {
+    if (value) query.set(name, value);
+  }
   const base = target.baseUrl.replace(/\/+$/, "");
   const search = query.toString();
   return `${base}${path}${search ? `?${search}` : ""}`;
@@ -52,7 +56,8 @@ export function renderUrl(
 function applyQueryToUrl(
   rawUrl: string,
   parameters: Parameter[],
-  values: Record<string, string>
+  values: Record<string, string>,
+  extraQuery: Record<string, string> = {}
 ): string {
   try {
     const url = new URL(rawUrl);
@@ -62,10 +67,25 @@ function applyQueryToUrl(
       if (value === "") url.searchParams.delete(param.name);
       else url.searchParams.set(param.name, value);
     }
+    for (const [name, value] of Object.entries(extraQuery)) {
+      if (value) url.searchParams.set(name, value);
+    }
     return url.toString();
   } catch {
     return rawUrl; // relative/invalid URL — leave untouched
   }
+}
+
+/** Merge extra name=value pairs into an existing `Cookie` header string. */
+export function mergeCookie(
+  existing: string | undefined,
+  extra: Record<string, string>
+): string | undefined {
+  const parts = existing ? [existing] : [];
+  for (const [name, value] of Object.entries(extra)) {
+    if (value) parts.push(`${name}=${value}`);
+  }
+  return parts.length > 0 ? parts.join("; ") : undefined;
 }
 
 /** Serialize cookie-location params into a single `Cookie` header value. */
@@ -89,6 +109,11 @@ export function applyParamValues(
 ): ProposedRequest {
   const parameters = request.parameters ?? [];
   const headers = { ...request.headers };
+  // Auth from the active security option folds into the URL query and Cookie
+  // header alongside the spec's own params (its headers are already set).
+  const auth = request.authOptions?.[request.authChoice ?? 0];
+  const authQuery = auth?.query ?? {};
+  const authCookies = auth?.cookies ?? {};
 
   for (const param of parameters) {
     if (param.location !== "header") continue;
@@ -97,17 +122,17 @@ export function applyParamValues(
     else headers[param.name] = value;
   }
 
-  // Cookie params fold into one `Cookie` header — only touch it when the spec
-  // declares cookie params, so a manually-set Cookie header is left alone.
-  if (parameters.some((p) => p.location === "cookie")) {
-    const cookie = cookieHeader(parameters, values);
+  // Cookie params + auth cookies fold into one `Cookie` header — only touch it
+  // when there's something to set, so a manual Cookie header is left alone.
+  if (parameters.some((p) => p.location === "cookie") || Object.keys(authCookies).length > 0) {
+    const cookie = mergeCookie(cookieHeader(parameters, values), authCookies);
     if (cookie) headers.Cookie = cookie;
     else delete headers.Cookie;
   }
 
   const url = request.target
-    ? renderUrl(request.target, parameters, values)
-    : applyQueryToUrl(request.url, parameters, values);
+    ? renderUrl(request.target, parameters, values, authQuery)
+    : applyQueryToUrl(request.url, parameters, values, authQuery);
   return { ...request, url, headers, paramValues: values };
 }
 

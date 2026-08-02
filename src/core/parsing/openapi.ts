@@ -5,6 +5,8 @@ import type {
   Parameter,
   ParameterLocation,
   SchemaInfo,
+  SecurityScheme,
+  SecuritySchemeType,
   ServerInfo,
   SpecContact,
   SpecLicense,
@@ -97,7 +99,8 @@ export function parseSpecDocument(text: string, sourceUrl?: string): SpecSummary
   }
   const isV2 = asString(doc.swagger) !== undefined && asString(doc.openapi) === undefined;
 
-  const endpoints = flattenEndpoints(doc, isV2);
+  const globalSecurity = parseSecurity(doc.security);
+  const endpoints = flattenEndpoints(doc, isV2, globalSecurity);
   if (endpoints.length === 0) {
     throw new SpecLoadError("That spec parsed but contains zero endpoints — nothing to load.");
   }
@@ -114,8 +117,48 @@ export function parseSpecDocument(text: string, sourceUrl?: string): SpecSummary
     servers: parseServers(doc, isV2, sourceUrl),
     tags: parseTags(doc.tags),
     schemas: parseSchemas(doc, isV2),
+    securitySchemes: parseSecuritySchemes(doc, isV2),
     endpoints
   };
+}
+
+/**
+ * Read `components.securitySchemes` (v3) / `securityDefinitions` (v2) into a flat
+ * catalog. Swagger 2.0's `basic` type is normalized to http/basic so downstream
+ * auth handling is uniform across versions.
+ */
+function parseSecuritySchemes(doc: Obj, isV2: boolean): SecurityScheme[] {
+  const raw = isV2
+    ? asRecord(doc.securityDefinitions)
+    : asRecord(asRecord(doc.components).securitySchemes);
+
+  return Object.entries(raw).flatMap(([key, value]): SecurityScheme[] => {
+    const s = asRecord(deref(doc, value));
+    const rawType = asString(s.type);
+    if (!rawType) return [];
+
+    if (isV2 && rawType === "basic") {
+      return [{ key, type: "http", scheme: "basic", description: asString(s.description) }];
+    }
+    const type = rawType as SecuritySchemeType;
+    return [
+      {
+        key,
+        type,
+        description: asString(s.description),
+        in: asString(s.in) as SecurityScheme["in"],
+        paramName: asString(s.name),
+        scheme: asString(s.scheme),
+        bearerFormat: asString(s.bearerFormat)
+      }
+    ];
+  });
+}
+
+/** Normalize a `security` block into an OR-list of AND-lists of scheme keys. */
+function parseSecurity(value: unknown): string[][] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.map((requirement) => Object.keys(asRecord(requirement)));
 }
 
 /** Resolve a possibly-relative URL against the spec's source URL. */
@@ -200,7 +243,11 @@ function parseSchemas(doc: Obj, isV2: boolean): SchemaInfo[] {
   }));
 }
 
-function flattenEndpoints(doc: Obj, isV2: boolean): Endpoint[] {
+function flattenEndpoints(
+  doc: Obj,
+  isV2: boolean,
+  globalSecurity: string[][] | undefined
+): Endpoint[] {
   const paths = asRecord(doc.paths);
   const endpoints: Endpoint[] = [];
 
@@ -213,6 +260,8 @@ function flattenEndpoints(doc: Obj, isV2: boolean): Endpoint[] {
       const op = asRecord(rawOp);
       const method = methodKey.toUpperCase() as HttpMethod;
       const exampleBody = parseRequestBody(doc, op, isV2);
+      // Per-operation security overrides the global default (including `[]` = public).
+      const security = parseSecurity(op.security) ?? globalSecurity;
 
       endpoints.push({
         id: `${method}:${path}`,
@@ -221,7 +270,8 @@ function flattenEndpoints(doc: Obj, isV2: boolean): Endpoint[] {
         tag: asString(asArray(op.tags)[0]) ?? "default",
         summary: asString(op.summary) ?? asString(op.operationId),
         parameters: parseParameters(doc, [...sharedParams, ...asArray(op.parameters)], isV2),
-        exampleBody
+        exampleBody,
+        security
       });
     }
   }

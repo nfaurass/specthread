@@ -1,3 +1,4 @@
+export { activeAuthOption, applyAuthChoice } from "./auth";
 export {
   buildRequest,
   buildRequestFromProposal,

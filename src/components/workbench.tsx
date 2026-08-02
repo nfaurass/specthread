@@ -22,8 +22,8 @@ export function Workbench() {
   const spec = useSpec();
 
   const requestContext = useMemo(
-    () => requestContextFromSettings(settings, spec.baseUrl),
-    [settings, spec.baseUrl]
+    () => requestContextFromSettings(settings, spec.baseUrl, spec.meta?.securitySchemes ?? []),
+    [settings, spec.baseUrl, spec.meta]
   );
   const executionPolicy = useMemo(() => executionPolicyFromSettings(settings), [settings]);
   // A conversation can only start once a model is actually runnable (keyed provider).

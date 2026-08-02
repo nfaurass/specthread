@@ -15,7 +15,42 @@ export interface Endpoint {
   parameters: Parameter[];
   /** Example request body, if the operation takes one. */
   exampleBody?: unknown;
+  /**
+   * Effective security as an OR-list of AND-lists of scheme keys (the spec's
+   * `security`, per-operation override falling back to the global one). Empty =
+   * no auth required; each inner array is a set of schemes that must all apply.
+   */
+  security?: string[][];
 }
+
+/** The kind of a declared security scheme (OpenAPI 3.x / Swagger 2.0). */
+export type SecuritySchemeType = "apiKey" | "http" | "oauth2" | "openIdConnect";
+
+/** One entry from `components.securitySchemes` (or Swagger 2.0 `securityDefinitions`). */
+export interface SecurityScheme {
+  /** The name it's declared under — how `security` requirements reference it. */
+  key: string;
+  type: SecuritySchemeType;
+  description?: string;
+  /** apiKey: where the key travels. */
+  in?: "header" | "query" | "cookie";
+  /** apiKey: the header/query/cookie name the key is sent as. */
+  paramName?: string;
+  /** http: the scheme, e.g. `bearer` or `basic`. */
+  scheme?: string;
+  /** http bearer: an optional hint like `JWT`. */
+  bearerFormat?: string;
+}
+
+/** A user-entered credential for one scheme (value for keys/tokens, or basic pair). */
+export interface SchemeCredential {
+  value?: string;
+  username?: string;
+  password?: string;
+}
+
+/** Per-scheme credentials, keyed by the scheme's `key`. */
+export type Credentials = Record<string, SchemeCredential>;
 
 /** A declared server (base URL) from the spec's `servers` block. */
 export interface ServerInfo {
@@ -69,6 +104,8 @@ export interface SpecSummary {
   tags: TagInfo[];
   /** Named objects defined in the spec. */
   schemas: SchemaInfo[];
+  /** Declared security schemes, referenced by each endpoint's `security`. */
+  securitySchemes: SecurityScheme[];
   endpoints: Endpoint[];
 }
 
