@@ -15,9 +15,13 @@ interface ChatPayload {
   config: ChatConfig;
 }
 
+// Intentionally has NO execute: a tool call without an executor ends the turn,
+// which is our natural stop signal. The model can still emit SEVERAL of these in
+// one final message (interleaved with text) to propose multiple requests — they
+// all surface — but once it proposes, the turn is over, so it can't loop.
 const proposeRequestTool = tool({
   description:
-    "Propose exactly one concrete HTTP request for the user to review and run. This never executes — the user confirms and runs it.",
+    "Propose one concrete HTTP request for the user to review and run. This never executes — the user confirms and runs it. To propose several requests, emit multiple proposeRequest calls in the SAME reply (each preceded by a short line of text). Do not wait for one before adding the next.",
   inputSchema: z.object({
     method: z.string().describe("HTTP method, e.g. GET or POST"),
     path: z.string().describe("The API path template from the spec, e.g. /pets/{petId}"),
@@ -92,9 +96,10 @@ export async function POST(request: Request): Promise<Response> {
           system: buildSystemPrompt(config.systemPrompt, endpoints, references),
           messages: toModelMessages(history, text),
           tools: { getEndpointDetails, proposeRequest: proposeRequestTool },
-          // Allow the lookup→propose loop; getEndpointDetails runs and continues,
-          // proposeRequest (no execute) stops and surfaces the request.
-          stopWhen: stepCountIs(8),
+          // Multi-step only covers the silent lookup phase (getEndpointDetails
+          // has an executor). The turn ends as soon as the model emits a
+          // proposeRequest (no executor) or a text-only step, so it can't loop.
+          stopWhen: stepCountIs(10),
           temperature: config.temperature,
           maxOutputTokens: config.maxTokens
         });

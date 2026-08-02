@@ -43,22 +43,36 @@ export interface ExecuteResult {
 
 export type ChatRole = "user" | "assistant";
 
+/**
+ * One ordered block of an assistant turn. A single reply interleaves prose with
+ * any number of proposed requests, e.g. text → request → text → request, so the
+ * model can explain each step and propose a request for it in the same answer.
+ */
+export type AssistantPart =
+  | { type: "text"; id: string; text: string }
+  | {
+      type: "request";
+      id: string;
+      request: ProposedRequest;
+      /** The provider's tool-call id — replayed into history so the loop stays coherent. */
+      toolCallId?: string;
+      /** Populated once the user confirms and this request runs. */
+      result?: ExecuteResult;
+    };
+
 export interface ChatMessage {
   id: string;
   role: ChatRole;
+  /** The message text. For assistant turns the visible content lives in `parts`. */
   text: string;
-  /** Present when the assistant proposed a request in this turn. */
-  request?: ProposedRequest;
-  /** Populated once the user confirms and the (mock) request runs. */
-  result?: ExecuteResult;
+  /** Assistant turns only: ordered text + proposed-request blocks. */
+  parts?: AssistantPart[];
   /** True while this assistant message is still streaming in. */
   streaming?: boolean;
   /** Set when the turn failed (e.g. a provider API error) so the UI can show it. */
   error?: string;
   /** Real token usage for the turn, reported by the provider. */
   usage?: { inputTokens: number; outputTokens: number };
-  /** The provider's tool-call id for a proposed request — replayed into history. */
-  toolCallId?: string;
-  /** Behind-the-scenes narration + schema lookups, shown in a collapsed "Thinking" panel. */
+  /** Behind-the-scenes schema lookups, shown in a collapsed "Thinking" panel. */
   reasoning?: string;
 }

@@ -10,7 +10,7 @@ import { ChatMessageView } from "./chat-message";
 interface ChatPaneProps {
   messages: ChatMessage[];
   metrics: Metrics;
-  runningMessageId: string | null;
+  runningRequestId: string | null;
   composerValue: string;
   composerDisabled: boolean;
   composerPlaceholder: string;
@@ -19,14 +19,14 @@ interface ChatPaneProps {
   composerRef: Ref<ComposerHandle>;
   onComposerChange: (value: string) => void;
   onSend: () => void;
-  onConfirm: (messageId: string) => void;
-  onEditRequest: (messageId: string, request: ProposedRequest) => void;
+  onConfirm: (messageId: string, partId: string) => void;
+  onEditRequest: (messageId: string, partId: string, request: ProposedRequest) => void;
 }
 
 export function ChatPane({
   messages,
   metrics,
-  runningMessageId,
+  runningRequestId,
   composerValue,
   composerDisabled,
   composerPlaceholder,
@@ -74,7 +74,7 @@ export function ChatPane({
               <ChatMessageView
                 key={message.id}
                 message={message}
-                running={runningMessageId === message.id}
+                runningRequestId={runningRequestId}
                 onConfirm={onConfirm}
                 onEditRequest={onEditRequest}
               />

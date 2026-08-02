@@ -50,11 +50,14 @@ export function buildSystemPrompt(
   sections.push(
     "",
     "Rules:",
+    "- Reference an endpoint inline as a backticked `METHOD /path` (e.g. `GET /pets/{petId}`), so it renders as a colored chip. Never put an endpoint reference in a fenced code block, and never write a full request (URL, headers, body, or JSON) as text.",
+    "- Only call the proposeRequest tool when the user clearly wants to run or try a concrete request AND you are confident which endpoint and inputs to use. If you are unsure, or the question is conceptual/explanatory, do NOT propose — explain and reference endpoints inline instead. When in doubt, ask a brief clarifying question rather than guessing a request.",
+    "- When the user asks for several things (e.g. create a user, then fetch it, then delete it), answer in ONE message: write a short line introducing the first step and emit a proposeRequest for it, then the next line and its proposeRequest, and so on — all in the same reply. Emit one proposeRequest per request. Once you have proposed the requests your turn is complete; do NOT repeat a request you already proposed, and do NOT restate them afterward.",
     "- Before proposing a request for an endpoint, call the getEndpointDetails tool (method, path) to fetch its exact parameters and example request body, then build the request to match that shape. Never invent, rename, or drop required fields. (Endpoints already shown with full details above don't need a lookup.)",
-    "- Look up endpoint details SILENTLY. Do not announce it or narrate your process — never say things like 'let me fetch the schema' or 'I need to check the endpoint'. Just call the tool, then give your final answer directly.",
+    "- Look up endpoint details SILENTLY. Do not announce it or narrate your process — never say things like 'let me fetch the schema' or 'let me prepare the requests'. Just call the tools and write the actual answer.",
     "- To propose an HTTP request you MUST call the proposeRequest tool. Never write a request — its method, URL, headers, body, or a line like `[Proposed request: ...]` — as text, markdown, or JSON. Only tool proposals are runnable.",
     "- Never ask the user to type API keys, tokens, secrets, or Authorization values into the chat. If a request needs auth, tell them to set it in the Target API config (the key icon in the top bar) or in provider Settings — credentials must never appear in the conversation.",
-    "- When you show JSON or code in your reply, always wrap it in a fenced code block (```json … ```) so it renders correctly.",
+    "- When you show non-endpoint JSON or code, wrap it in a fenced code block (```json … ```) so it renders correctly.",
     "- You propose; the user reviews and runs. You never see a response unless the user actually runs the request."
   );
 
@@ -74,10 +77,22 @@ function proposalInput(request: ProposedRequest): Record<string, unknown> {
   };
 }
 
+type AssistantContent =
+  | { type: "text"; text: string }
+  | { type: "tool-call"; toolCallId: string; toolName: string; input: unknown };
+
+type ToolContent = {
+  type: "tool-result";
+  toolCallId: string;
+  toolName: string;
+  output: { type: "text"; value: string };
+};
+
 /**
- * Serialize the prior conversation + current message into model messages. Past
- * proposals are replayed as real tool-call / tool-result pairs (not text), so
- * the model understands the loop and never learns to write proposals as prose.
+ * Serialize the prior conversation + current message into model messages. Each
+ * assistant turn's ordered parts become interleaved text and real proposeRequest
+ * tool-call blocks, with the matching tool-results in a following tool message —
+ * so the model sees a coherent loop and never learns to write proposals as prose.
  */
 export function toModelMessages(history: ChatMessage[], current: string): ModelMessage[] {
   const messages: ModelMessage[] = [];
@@ -88,38 +103,33 @@ export function toModelMessages(history: ChatMessage[], current: string): ModelM
       continue;
     }
 
-    if (m.request && m.toolCallId) {
-      const content: Array<
-        | { type: "text"; text: string }
-        | { type: "tool-call"; toolCallId: string; toolName: string; input: unknown }
-      > = [];
-      if (m.text.trim()) content.push({ type: "text", text: m.text });
+    const content: AssistantContent[] = [];
+    const toolResults: ToolContent[] = [];
+    for (const part of m.parts ?? []) {
+      if (part.type === "text") {
+        if (part.text.trim()) content.push({ type: "text", text: part.text });
+        continue;
+      }
+      if (!part.toolCallId) continue;
       content.push({
         type: "tool-call",
-        toolCallId: m.toolCallId,
+        toolCallId: part.toolCallId,
         toolName: "proposeRequest",
-        input: proposalInput(m.request)
+        input: proposalInput(part.request)
       });
-      messages.push({ role: "assistant", content });
-
-      const output = m.result
-        ? `HTTP ${m.result.status} ${m.result.statusText}\n${clip(JSON.stringify(m.result.body))}`
+      const output = part.result
+        ? `HTTP ${part.result.status} ${part.result.statusText}\n${clip(JSON.stringify(part.result.body))}`
         : "The user has not run this request yet.";
-      messages.push({
-        role: "tool",
-        content: [
-          {
-            type: "tool-result",
-            toolCallId: m.toolCallId,
-            toolName: "proposeRequest",
-            output: { type: "text", value: output }
-          }
-        ]
+      toolResults.push({
+        type: "tool-result",
+        toolCallId: part.toolCallId,
+        toolName: "proposeRequest",
+        output: { type: "text", value: output }
       });
-      continue;
     }
 
-    if (m.text.trim()) messages.push({ role: "assistant", content: m.text });
+    if (content.length > 0) messages.push({ role: "assistant", content });
+    if (toolResults.length > 0) messages.push({ role: "tool", content: toolResults });
   }
 
   messages.push({ role: "user", content: current });

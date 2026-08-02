@@ -7,12 +7,47 @@ import {
   type RequestContext
 } from "@/core";
 import { prepareMessage } from "@/lib/references";
-import type { ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
+import type { AssistantPart, ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
 
 let idCounter = 0;
 function nextId(prefix: string): string {
   idCounter += 1;
   return `${prefix}-${idCounter}`;
+}
+
+/** Append a text delta to the trailing text part, or start a new one. */
+function appendTextDelta(parts: AssistantPart[], delta: string): AssistantPart[] {
+  const last = parts.at(-1);
+  if (last?.type === "text") {
+    return [...parts.slice(0, -1), { ...last, text: last.text + delta }];
+  }
+  return [...parts, { type: "text", id: nextId("part"), text: delta }];
+}
+
+/** Update the assistant message's parts in place, by id. */
+function withParts(
+  messages: ChatMessage[],
+  id: string,
+  update: (parts: AssistantPart[]) => AssistantPart[]
+): ChatMessage[] {
+  return messages.map((m) => (m.id === id ? { ...m, parts: update(m.parts ?? []) } : m));
+}
+
+/** Identity of a proposed request, for de-duplicating repeat proposals in a turn. */
+function requestKey(request: ProposedRequest): string {
+  return `${request.method} ${request.url} ${JSON.stringify(request.body ?? null)}`;
+}
+
+/** Update a single request part (by part id) within an assistant message. */
+function withRequestPart(
+  messages: ChatMessage[],
+  messageId: string,
+  partId: string,
+  update: (part: Extract<AssistantPart, { type: "request" }>) => AssistantPart
+): ChatMessage[] {
+  return withParts(messages, messageId, (parts) =>
+    parts.map((p) => (p.type === "request" && p.id === partId ? update(p) : p))
+  );
 }
 
 interface UseChatParams {
@@ -27,13 +62,14 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [composerValue, setComposerValue] = useState("");
   const [streaming, setStreaming] = useState(false);
-  const [runningMessageId, setRunningMessageId] = useState<string | null>(null);
+  // The id of the single request part currently executing (only one at a time).
+  const [runningRequestId, setRunningRequestId] = useState<string | null>(null);
 
   // Refs keep `confirm` stable so memoized message views skip re-renders.
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
-  const runningRef = useRef(runningMessageId);
-  runningRef.current = runningMessageId;
+  const runningRef = useRef(runningRequestId);
+  runningRef.current = runningRequestId;
   const policyRef = useRef(executionPolicy);
   useEffect(() => {
     policyRef.current = executionPolicy;
@@ -51,6 +87,7 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
       id: assistantId,
       role: "assistant",
       text: "",
+      parts: [],
       streaming: true
     };
 
@@ -58,8 +95,6 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
     setComposerValue("");
     setStreaming(true);
 
-    let request: ProposedRequest | undefined;
-    let toolCallId: string | undefined;
     let error: string | undefined;
     let usage: ChatMessage["usage"];
     try {
@@ -74,26 +109,30 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
         if (event.type === "text") {
           const { delta } = event;
           setMessages((prev) =>
-            prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + delta } : m))
+            withParts(prev, assistantId, (parts) => appendTextDelta(parts, delta))
           );
         } else if (event.type === "reasoning") {
-          // Move any pre-lookup narration into the "Thinking" panel + note the
-          // lookup, and reset the answer buffer so the answer stays clean.
-          const { lookup } = event;
+          // A schema lookup — note it in the collapsed "Thinking" panel without
+          // touching the visible answer (lookups are meant to be silent).
+          const note = `_Looked up \`${event.lookup}\`_`;
           setMessages((prev) =>
             prev.map((m) => {
-              if (m.id !== assistantId) return m;
-              const narration = m.text.trim() ? `${m.text.trim()}\n\n` : "";
-              return {
-                ...m,
-                reasoning: `${m.reasoning ?? ""}${narration}_Looked up \`${lookup}\`_\n\n`,
-                text: ""
-              };
+              if (m.id !== assistantId || m.reasoning?.includes(note)) return m;
+              return { ...m, reasoning: `${m.reasoning ? `${m.reasoning}\n\n` : ""}${note}` };
             })
           );
         } else if (event.type === "request") {
-          request = event.request;
-          toolCallId = event.toolCallId;
+          const { request, toolCallId } = event;
+          setMessages((prev) =>
+            withParts(prev, assistantId, (parts) => {
+              // Guard against the model emitting the same proposal twice.
+              const key = requestKey(request);
+              const dup = parts.some((p) => p.type === "request" && requestKey(p.request) === key);
+              return dup
+                ? parts
+                : [...parts, { type: "request", id: nextId("part"), request, toolCallId }];
+            })
+          );
         } else if (event.type === "usage") {
           usage = { inputTokens: event.inputTokens, outputTokens: event.outputTokens };
         } else {
@@ -105,29 +144,29 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
     }
 
     setMessages((prev) =>
-      prev.map((m) =>
-        m.id === assistantId ? { ...m, streaming: false, request, toolCallId, error, usage } : m
-      )
+      prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, error, usage } : m))
     );
     setStreaming(false);
   }, [composerValue, streaming, endpoints, requestContext, chatConfig]);
 
-  // Runs (or re-runs) the proposed request. Re-running overwrites the previous
-  // result; only concurrent runs of the same message are blocked.
-  const confirm = useCallback(async (messageId: string) => {
-    const target = messagesRef.current.find((m) => m.id === messageId);
-    if (!target?.request || runningRef.current) return;
+  // Runs (or re-runs) a proposed request part. Re-running overwrites the previous
+  // result; only one request runs at a time across the whole conversation.
+  const confirm = useCallback(async (messageId: string, partId: string) => {
+    if (runningRef.current) return;
+    const message = messagesRef.current.find((m) => m.id === messageId);
+    const part = message?.parts?.find((p) => p.type === "request" && p.id === partId);
+    if (!part || part.type !== "request") return;
 
-    setRunningMessageId(messageId);
-    const result = await executor.execute(target.request, policyRef.current);
-    setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, result } : m)));
-    setRunningMessageId(null);
+    setRunningRequestId(partId);
+    const result = await executor.execute(part.request, policyRef.current);
+    setMessages((prev) => withRequestPart(prev, messageId, partId, (p) => ({ ...p, result })));
+    setRunningRequestId(null);
   }, []);
 
-  /** Apply user edits to a proposed request; clears any prior result so it re-runs clean. */
-  const editRequest = useCallback((messageId: string, request: ProposedRequest) => {
+  /** Apply user edits to a proposed request part; clears its result so it re-runs clean. */
+  const editRequest = useCallback((messageId: string, partId: string, request: ProposedRequest) => {
     setMessages((prev) =>
-      prev.map((m) => (m.id === messageId ? { ...m, request, result: undefined } : m))
+      withRequestPart(prev, messageId, partId, (p) => ({ ...p, request, result: undefined }))
     );
   }, []);
 
@@ -136,7 +175,7 @@ export function useChat({ endpoints, requestContext, executionPolicy, chatConfig
     composerValue,
     setComposerValue,
     streaming,
-    runningMessageId,
+    runningRequestId,
     send,
     confirm,
     editRequest

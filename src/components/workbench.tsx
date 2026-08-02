@@ -82,7 +82,7 @@ export function Workbench() {
         <ChatPane
           messages={chat.messages}
           metrics={metrics}
-          runningMessageId={chat.runningMessageId}
+          runningRequestId={chat.runningRequestId}
           composerValue={chat.composerValue}
           composerDisabled={chat.streaming || !canChat}
           composerPlaceholder={composerPlaceholder}

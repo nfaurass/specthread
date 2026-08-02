@@ -6,9 +6,9 @@ import { RequestCard } from "./request-card";
 
 interface ChatMessageViewProps {
   message: ChatMessage;
-  running: boolean;
-  onConfirm: (messageId: string) => void;
-  onEditRequest: (messageId: string, request: ProposedRequest) => void;
+  runningRequestId: string | null;
+  onConfirm: (messageId: string, partId: string) => void;
+  onEditRequest: (messageId: string, partId: string, request: ProposedRequest) => void;
 }
 
 /**
@@ -17,7 +17,7 @@ interface ChatMessageViewProps {
  */
 export const ChatMessageView = memo(function ChatMessageView({
   message,
-  running,
+  runningRequestId,
   onConfirm,
   onEditRequest
 }: ChatMessageViewProps) {
@@ -31,43 +31,59 @@ export const ChatMessageView = memo(function ChatMessageView({
     );
   }
 
-  // While looking up schemas the answer is empty — show the Thinking panel as the
-  // activity, not an empty cursor.
-  const showAnswer = message.text.length > 0 || (message.streaming === true && !message.reasoning);
+  const parts = message.parts ?? [];
+  const streaming = message.streaming === true;
+  const lastPart = parts.at(-1);
+  // Streaming text is its own progress signal, so no cursor there. We only show a
+  // loader while waiting for content: before anything arrives (and no Thinking
+  // panel is standing in) or in the gap after a request card.
+  const showLoader =
+    streaming && ((parts.length === 0 && !message.reasoning) || lastPart?.type === "request");
 
   return (
     <div className="flex flex-col gap-4">
       {message.reasoning && (
-        <ReasoningPanel
-          text={message.reasoning}
-          active={message.streaming === true && message.text.length === 0}
-        />
+        <ReasoningPanel text={message.reasoning} active={streaming && parts.length === 0} />
       )}
-      {showAnswer && (
-        <div className="text-sm leading-relaxed text-stone-800">
-          <Markdown text={message.text} />
-          {message.streaming && (
-            <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse bg-stone-400" />
-          )}
-        </div>
+
+      {parts.map((part) =>
+        part.type === "text" ? (
+          <div key={part.id} className="text-sm leading-relaxed text-stone-800">
+            <Markdown text={part.text} />
+          </div>
+        ) : (
+          <RequestCard
+            key={part.id}
+            request={part.request}
+            result={part.result}
+            running={runningRequestId === part.id}
+            onConfirm={() => onConfirm(message.id, part.id)}
+            onEdit={(request) => onEditRequest(message.id, part.id, request)}
+          />
+        )
       )}
+
+      {showLoader && <TypingDots />}
+
       {message.error && (
         <div className="rounded-lg border border-method-delete/30 bg-method-delete/10 px-3 py-2 text-xs leading-relaxed text-method-delete">
           {message.error}
         </div>
       )}
-      {message.request && (
-        <RequestCard
-          request={message.request}
-          result={message.result}
-          running={running}
-          onConfirm={() => onConfirm(message.id)}
-          onEdit={(request) => onEditRequest(message.id, request)}
-        />
-      )}
     </div>
   );
 });
+
+/** A quiet three-dot loader shown while the assistant is thinking between chunks. */
+function TypingDots() {
+  return (
+    <output className="flex items-center gap-1 py-1" aria-label="Assistant is responding">
+      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.3s]" />
+      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.15s]" />
+      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" />
+    </output>
+  );
+}
 
 /** Collapsed panel for the model's behind-the-scenes narration + schema lookups. */
 function ReasoningPanel({ text, active }: { text: string; active: boolean }) {
