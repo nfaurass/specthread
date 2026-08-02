@@ -1,0 +1,155 @@
+import { stepCountIs, streamText, tool } from "ai";
+import { z } from "zod";
+import { buildSystemPrompt, toModelMessages } from "@/core/chat/prompt";
+import { resolveModel } from "@/core/chat/providers";
+import type { ChatConfig, RequestContext } from "@/core/context";
+import { buildRequestFromProposal, type RequestProposal } from "@/core/request";
+import type { ChatMessage, Endpoint } from "@/lib/types";
+
+interface ChatPayload {
+  text: string;
+  endpoints: Endpoint[];
+  references?: Endpoint[];
+  context: RequestContext;
+  history: ChatMessage[];
+  config: ChatConfig;
+}
+
+const proposeRequestTool = tool({
+  description:
+    "Propose exactly one concrete HTTP request for the user to review and run. This never executes — the user confirms and runs it.",
+  inputSchema: z.object({
+    method: z.string().describe("HTTP method, e.g. GET or POST"),
+    path: z.string().describe("The API path template from the spec, e.g. /pets/{petId}"),
+    pathParams: z.record(z.string(), z.string()).optional().describe("Values for {…} path slots"),
+    query: z.record(z.string(), z.string()).optional().describe("Query string parameters"),
+    headers: z.record(z.string(), z.string()).optional().describe("Extra request headers"),
+    body: z.unknown().optional().describe("JSON request body, when the endpoint takes one"),
+    rationale: z.string().optional().describe("One short line on why this request")
+  })
+});
+
+export async function POST(request: Request): Promise<Response> {
+  let payload: ChatPayload;
+  try {
+    payload = (await request.json()) as ChatPayload;
+  } catch {
+    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const { text, endpoints, references, context, history, config } = payload;
+  if (!config?.apiKey?.trim()) {
+    return Response.json(
+      { error: "No API key is configured for the selected model." },
+      { status: 400 }
+    );
+  }
+
+  let model: ReturnType<typeof resolveModel>;
+  try {
+    model = resolveModel(config);
+  } catch {
+    return Response.json({ error: "Couldn't initialize the selected provider." }, { status: 400 });
+  }
+
+  // On-demand schema lookup: the model pulls an endpoint's exact parameters and
+  // example body only when it needs them, instead of us shipping every schema.
+  const getEndpointDetails = tool({
+    description:
+      "Fetch the exact parameters and an example request body for one endpoint from the loaded spec. Call this before proposing a request so the body uses the correct fields.",
+    inputSchema: z.object({
+      method: z.string().describe("HTTP method, e.g. POST"),
+      path: z.string().describe("The path template, e.g. /pets/{petId}")
+    }),
+    execute: async ({ method, path }) => {
+      const ep = endpoints.find((e) => e.method === method.toUpperCase() && e.path === path);
+      if (!ep) {
+        return {
+          found: false,
+          message: `No endpoint ${method.toUpperCase()} ${path} in the spec.`
+        };
+      }
+      return {
+        found: true,
+        method: ep.method,
+        path: ep.path,
+        summary: ep.summary ?? null,
+        parameters: ep.parameters,
+        exampleBody: ep.exampleBody ?? null
+      };
+    }
+  });
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const emit = (event: unknown) =>
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+
+      try {
+        const result = streamText({
+          model,
+          system: buildSystemPrompt(config.systemPrompt, endpoints, references),
+          messages: toModelMessages(history, text),
+          tools: { getEndpointDetails, proposeRequest: proposeRequestTool },
+          // Allow the lookup→propose loop; getEndpointDetails runs and continues,
+          // proposeRequest (no execute) stops and surfaces the request.
+          stopWhen: stepCountIs(8),
+          temperature: config.temperature,
+          maxOutputTokens: config.maxTokens
+        });
+
+        // Read the full stream so tool calls interleave with text in order: a
+        // getEndpointDetails call flushes any preceding text into "reasoning";
+        // a proposeRequest call surfaces the request; everything else is answer.
+        for await (const part of result.fullStream) {
+          if (part.type === "text-delta") {
+            emit({ type: "text", delta: part.text });
+          } else if (part.type === "tool-call") {
+            if (part.toolName === "getEndpointDetails") {
+              const input = part.input as { method: string; path: string };
+              emit({ type: "reasoning", lookup: `${input.method.toUpperCase()} ${input.path}` });
+            } else if (part.toolName === "proposeRequest") {
+              emit({
+                type: "request",
+                request: buildRequestFromProposal(
+                  part.input as RequestProposal,
+                  endpoints,
+                  context
+                ),
+                toolCallId: part.toolCallId
+              });
+            }
+          } else if (part.type === "error") {
+            emit({
+              type: "error",
+              message:
+                part.error instanceof Error ? part.error.message : "The model request failed."
+            });
+          }
+        }
+
+        const usage = await result.totalUsage;
+        emit({
+          type: "usage",
+          inputTokens: usage.inputTokens ?? 0,
+          outputTokens: usage.outputTokens ?? 0
+        });
+      } catch (err) {
+        emit({
+          type: "error",
+          message: err instanceof Error ? err.message : "The model request failed."
+        });
+      } finally {
+        controller.close();
+      }
+    }
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform"
+    }
+  });
+}

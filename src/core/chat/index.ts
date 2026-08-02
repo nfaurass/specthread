@@ -1,7 +1,7 @@
 import type { ChatEngine } from "./contract";
-import { mockChatEngine } from "./mock";
+import { httpChatEngine } from "./http";
 
 export type { ChatEngine, ChatTurnInput, TurnEvent } from "./contract";
 
-/** Active chat engine. Swap this for the real `/api/chat` SSE client. */
-export const chatEngine: ChatEngine = mockChatEngine;
+/** Active chat engine: the real `/api/chat` (AI SDK) client. */
+export const chatEngine: ChatEngine = httpChatEngine;
