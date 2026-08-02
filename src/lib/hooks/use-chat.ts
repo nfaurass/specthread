@@ -10,9 +10,12 @@ import { prepareMessage } from "@/lib/references";
 import type { AssistantPart, ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
 
 let idCounter = 0;
+// A per-load random suffix so a module reset (Fast Refresh) can't re-issue an id
+// that retained React state still holds, which would collide as a duplicate key.
+const idSeed = Math.random().toString(36).slice(2, 8);
 function nextId(prefix: string): string {
   idCounter += 1;
-  return `${prefix}-${idCounter}`;
+  return `${prefix}-${idSeed}-${idCounter}`;
 }
 
 /** Append a text delta to the trailing text part, or start a new one. */
