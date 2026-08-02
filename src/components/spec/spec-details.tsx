@@ -1,7 +1,6 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { CodeBlock } from "@/components/ui/code-block";
 import { barButtonClass } from "@/components/ui/control";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Popover } from "@/components/ui/popover";
@@ -9,7 +8,7 @@ import type { SpecMeta } from "@/lib/types";
 
 /**
  * On-demand spec metadata that would otherwise crowd the bar: the source URL,
- * the long description, contact/license/terms, and every object defined here.
+ * the long description, and contact/license/terms. (Schemas live in the sidebar.)
  */
 export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: string }) {
   const hasInfo = Boolean(meta.description || meta.contact || meta.license || meta.termsOfService);
@@ -55,7 +54,9 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
         </div>
 
         {meta.description && (
-          <p className="text-xs leading-relaxed -mt-2 text-stone-700">{meta.description}</p>
+          <p className="-mt-2 break-words text-xs leading-relaxed text-stone-700 [overflow-wrap:anywhere]">
+            {meta.description}
+          </p>
         )}
 
         {hasInfo && (
@@ -96,36 +97,6 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
               </MetaRow>
             )}
           </dl>
-        )}
-
-        {meta.schemas.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-600">
-              Schemas ({meta.schemas.length})
-            </h4>
-            <div className="flex flex-col gap-2">
-              {meta.schemas.map((schema) => (
-                <details key={schema.name} className="rounded-lg border border-line bg-sidebar">
-                  <summary className="cursor-pointer px-3 py-2 text-xs">
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="break-words font-mono font-medium text-stone-800">
-                        {schema.name}
-                      </span>
-                      {schema.description && (
-                        <span className="line-clamp-2 break-words font-sans font-normal text-stone-600">
-                          {schema.description}
-                        </span>
-                      )}
-                    </div>
-                  </summary>
-                  <CodeBlock
-                    code={JSON.stringify(schema.example, null, 2)}
-                    className="border-t border-line"
-                  />
-                </details>
-              ))}
-            </div>
-          </div>
         )}
       </div>
     </Popover>

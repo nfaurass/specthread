@@ -32,6 +32,20 @@ export function methodPillClass(method: string): string {
   return METHOD_TONE[method as HttpMethod] ?? "text-method-options bg-method-options/15";
 }
 
+/** Tone for schema reference pills — distinct from method colors, shared everywhere. */
+export const SCHEMA_PILL_CLASS = "text-accent bg-accent/15";
+
+/** Badge marking a schema row/reference, mirroring MethodChip's shape. */
+export function SchemaChip({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded border border-accent/40 bg-accent/10 px-1 font-mono text-xs font-semibold leading-none tracking-wide text-accent ${className}`}
+    >
+      {"{ }"}
+    </span>
+  );
+}
+
 interface MethodChipProps {
   method: HttpMethod;
   className?: string;

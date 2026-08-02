@@ -2,20 +2,31 @@
 
 import { ChevronRight, Search } from "lucide-react";
 import { memo, useMemo, useState } from "react";
+import { CodeBlock } from "@/components/ui/code-block";
 import { filterAndGroupEndpoints } from "@/lib/endpoint";
 import { useSettings } from "@/lib/settings/context";
-import { type Endpoint, HTTP_METHODS, type HttpMethod, type TagInfo } from "@/lib/types";
+import {
+  type Endpoint,
+  HTTP_METHODS,
+  type HttpMethod,
+  type SchemaInfo,
+  type TagInfo
+} from "@/lib/types";
 import { EndpointItem } from "./endpoint-item";
-import { MethodChip } from "./method-chip";
+import { MethodChip, SchemaChip } from "./method-chip";
 
 interface EndpointListProps {
   endpoints: Endpoint[];
   tags: TagInfo[];
+  schemas: SchemaInfo[];
   selectedId: string | null;
   collapsedTags: string[];
   onSelect: (endpoint: Endpoint) => void;
+  onSelectSchema: (schema: SchemaInfo) => void;
   onToggleTag: (tag: string) => void;
 }
+
+type Tab = "endpoints" | "schemas";
 
 /**
  * Memoized so it stays static while the user types in the chat composer or a
@@ -24,12 +35,15 @@ interface EndpointListProps {
 export const EndpointList = memo(function EndpointList({
   endpoints,
   tags,
+  schemas,
   selectedId,
   collapsedTags,
   onSelect,
+  onSelectSchema,
   onToggleTag
 }: EndpointListProps) {
   const { settings } = useSettings();
+  const [tab, setTab] = useState<Tab>("endpoints");
   const [filter, setFilter] = useState("");
   // Empty = no method filter (show all).
   const [activeMethods, setActiveMethods] = useState<HttpMethod[]>([]);
@@ -49,7 +63,6 @@ export const EndpointList = memo(function EndpointList({
     () => filterAndGroupEndpoints(endpoints, filter, activeMethods),
     [endpoints, filter, activeMethods]
   );
-  const total = endpoints.length;
   const shown = groups.reduce((n, g) => n + g.endpoints.length, 0);
 
   function toggleMethod(method: HttpMethod) {
@@ -58,7 +71,7 @@ export const EndpointList = memo(function EndpointList({
     );
   }
 
-  if (total === 0) {
+  if (endpoints.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
         <p className="text-sm font-medium text-stone-600">No spec loaded</p>
@@ -69,10 +82,205 @@ export const EndpointList = memo(function EndpointList({
     );
   }
 
+  const hasSchemas = schemas.length > 0;
+  const active = hasSchemas ? tab : "endpoints";
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Filter controls */}
-      <div className="flex flex-col gap-2 border-b border-line/70 px-5 py-4">
+      {hasSchemas && (
+        <div className="flex items-center gap-1 border-b border-line/70 px-3 pt-2">
+          <TabButton
+            label="Endpoints"
+            count={endpoints.length}
+            active={active === "endpoints"}
+            onClick={() => setTab("endpoints")}
+          />
+          <TabButton
+            label="Schemas"
+            count={schemas.length}
+            active={active === "schemas"}
+            onClick={() => setTab("schemas")}
+          />
+        </div>
+      )}
+
+      {active === "schemas" ? (
+        <SchemasView schemas={schemas} onSelect={onSelectSchema} />
+      ) : (
+        <>
+          {/* Filter controls */}
+          <div className="flex flex-col gap-2 border-b border-line/70 px-5 py-4">
+            <div className="relative">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-600"
+              />
+              <input
+                type="text"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Search endpoints"
+                autoComplete="off"
+                className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none placeholder:text-stone-600 focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
+              />
+            </div>
+
+            {settings.endpoints.showMethodFilter && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {availableMethods.map((method) => {
+                    const on = activeMethods.length === 0 || activeMethods.includes(method);
+                    return (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => toggleMethod(method)}
+                        aria-pressed={activeMethods.includes(method)}
+                        className={`rounded transition-opacity hover:opacity-80 ${
+                          on ? "" : "opacity-40 hover:opacity-75"
+                        }`}
+                      >
+                        <MethodChip method={method} className="h-5 min-w-16" />
+                      </button>
+                    );
+                  })}
+                </div>
+                {activeMethods.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveMethods([])}
+                    className="shrink-0 text-xs text-stone-600 hover:text-stone-700"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Grouped endpoints */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+            {shown === 0 ? (
+              <p className="px-2 py-6 text-center text-sm text-stone-600">
+                No endpoints match your filters.
+              </p>
+            ) : settings.endpoints.groupByTag ? (
+              <div className="flex flex-col gap-4">
+                {groups.map((group) => {
+                  const collapsed = collapsedTags.includes(group.tag);
+                  const description = tagDescriptions.get(group.tag);
+                  return (
+                    <section key={group.tag}>
+                      <button
+                        type="button"
+                        onClick={() => onToggleTag(group.tag)}
+                        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-surface"
+                      >
+                        <ChevronRight
+                          size={14}
+                          className={`shrink-0 text-stone-400 transition-transform ${
+                            collapsed ? "" : "rotate-90"
+                          }`}
+                        />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                          {group.tag}
+                        </span>
+                        <span className="ml-auto rounded-full bg-surface px-2 py-0.5 text-[10px] font-medium tabular-nums text-stone-500 ring-1 ring-line/70">
+                          {group.endpoints.length}
+                        </span>
+                      </button>
+                      {!collapsed && description && (
+                        <p className="ml-[28px] mb-1 mt-0.5 pr-2 text-[11px] leading-relaxed text-stone-400">
+                          {description}
+                        </p>
+                      )}
+                      {!collapsed && (
+                        <div className="ml-[13px] mt-1 flex flex-col gap-0.5 border-l border-line/60 pl-2">
+                          {group.endpoints.map((endpoint) => (
+                            <EndpointItem
+                              key={endpoint.id}
+                              endpoint={endpoint}
+                              selected={endpoint.id === selectedId}
+                              onSelect={onSelect}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                {groups
+                  .flatMap((g) => g.endpoints)
+                  .map((endpoint) => (
+                    <EndpointItem
+                      key={endpoint.id}
+                      endpoint={endpoint}
+                      selected={endpoint.id === selectedId}
+                      onSelect={onSelect}
+                    />
+                  ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+});
+
+/** One tab in the sidebar header, with its item count. */
+function TabButton({
+  label,
+  count,
+  active,
+  onClick
+}: {
+  label: string;
+  count: number;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`-mb-px flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors ${
+        active
+          ? "border-accent text-stone-800"
+          : "border-transparent text-stone-500 hover:text-stone-700"
+      }`}
+    >
+      {label}
+      <span className="rounded-full bg-surface px-1.5 py-0.5 text-[10px] tabular-nums text-stone-500 ring-1 ring-line/70">
+        {count}
+      </span>
+    </button>
+  );
+}
+
+/** Browsable list of the spec's named schemas — mirrors the endpoint list. */
+function SchemasView({
+  schemas,
+  onSelect
+}: {
+  schemas: SchemaInfo[];
+  onSelect: (schema: SchemaInfo) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return schemas;
+    return schemas.filter(
+      (s) => s.name.toLowerCase().includes(q) || (s.description?.toLowerCase().includes(q) ?? false)
+    );
+  }, [schemas, query]);
+
+  return (
+    <>
+      <div className="border-b border-line/70 px-5 py-4">
         <div className="relative">
           <Search
             size={14}
@@ -80,114 +288,74 @@ export const EndpointList = memo(function EndpointList({
           />
           <input
             type="text"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Search endpoints"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search schemas"
             autoComplete="off"
             className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none placeholder:text-stone-600 focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
           />
         </div>
-
-        {settings.endpoints.showMethodFilter && (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {availableMethods.map((method) => {
-                const on = activeMethods.length === 0 || activeMethods.includes(method);
-                return (
-                  <button
-                    key={method}
-                    type="button"
-                    onClick={() => toggleMethod(method)}
-                    aria-pressed={activeMethods.includes(method)}
-                    className={`rounded transition-opacity hover:opacity-80 ${
-                      on ? "" : "opacity-40 hover:opacity-75"
-                    }`}
-                  >
-                    <MethodChip method={method} className="h-5 min-w-16" />
-                  </button>
-                );
-              })}
-            </div>
-            {activeMethods.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setActiveMethods([])}
-                className="shrink-0 text-xs text-stone-600 hover:text-stone-700"
-              >
-                Reset
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* Grouped endpoints */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {shown === 0 ? (
+        {filtered.length === 0 ? (
           <p className="px-2 py-6 text-center text-sm text-stone-600">
-            No endpoints match your filters.
+            No schemas match your search.
           </p>
-        ) : settings.endpoints.groupByTag ? (
-          <div className="flex flex-col gap-4">
-            {groups.map((group) => {
-              const collapsed = collapsedTags.includes(group.tag);
-              const description = tagDescriptions.get(group.tag);
-              return (
-                <section key={group.tag}>
-                  <button
-                    type="button"
-                    onClick={() => onToggleTag(group.tag)}
-                    className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-surface"
-                  >
-                    <ChevronRight
-                      size={14}
-                      className={`shrink-0 text-stone-400 transition-transform ${
-                        collapsed ? "" : "rotate-90"
-                      }`}
-                    />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                      {group.tag}
-                    </span>
-                    <span className="ml-auto rounded-full bg-surface px-2 py-0.5 text-[10px] font-medium tabular-nums text-stone-500 ring-1 ring-line/70">
-                      {group.endpoints.length}
-                    </span>
-                  </button>
-                  {!collapsed && description && (
-                    <p className="ml-[28px] mb-1 mt-0.5 pr-2 text-[11px] leading-relaxed text-stone-400">
-                      {description}
-                    </p>
-                  )}
-                  {!collapsed && (
-                    <div className="ml-[13px] mt-1 flex flex-col gap-0.5 border-l border-line/60 pl-2">
-                      {group.endpoints.map((endpoint) => (
-                        <EndpointItem
-                          key={endpoint.id}
-                          endpoint={endpoint}
-                          selected={endpoint.id === selectedId}
-                          onSelect={onSelect}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-          </div>
         ) : (
           <div className="flex flex-col gap-0.5">
-            {groups
-              .flatMap((g) => g.endpoints)
-              .map((endpoint) => (
-                <EndpointItem
-                  key={endpoint.id}
-                  endpoint={endpoint}
-                  selected={endpoint.id === selectedId}
-                  onSelect={onSelect}
-                />
-              ))}
+            {filtered.map((schema) => (
+              <SchemaItem key={schema.name} schema={schema} onSelect={onSelect} />
+            ))}
           </div>
         )}
       </div>
+    </>
+  );
+}
+
+/**
+ * A schema row styled like an endpoint row: click the row to drop a `#Schema`
+ * reference into the composer; the chevron reveals its example shape inline.
+ */
+function SchemaItem({
+  schema,
+  onSelect
+}: {
+  schema: SchemaInfo;
+  onSelect: (schema: SchemaInfo) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col">
+      <div className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-surface">
+        <button
+          type="button"
+          onClick={() => onSelect(schema)}
+          title={schema.description ?? schema.name}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+        >
+          <SchemaChip className="h-5 min-w-16" />
+          <span className="truncate font-mono text-xs text-stone-500 transition-colors group-hover:text-stone-800">
+            {schema.name}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          title={open ? "Hide shape" : "Show shape"}
+          aria-label={open ? "Hide shape" : "Show shape"}
+          className="shrink-0 rounded p-1 text-stone-400 hover:bg-surface-sunken hover:text-stone-600"
+        >
+          <ChevronRight size={14} className={`transition-transform ${open ? "rotate-90" : ""}`} />
+        </button>
+      </div>
+      {open && (
+        <CodeBlock
+          code={JSON.stringify(schema.example, null, 2)}
+          className="mb-1 ml-[13px] mt-1 rounded-md border border-line"
+        />
+      )}
     </div>
   );
-});
+}
