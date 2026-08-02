@@ -1,5 +1,14 @@
 import type { ModelMessage } from "ai";
-import type { ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
+import type { ChatMessage, Endpoint, ExecuteResult, ProposedRequest } from "@/lib/types";
+
+/** Summarize a run result for the model: text/JSON inline, media as a short note. */
+function describeResult(result: ExecuteResult): string {
+  const line = `HTTP ${result.status} ${result.statusText}`;
+  if (result.media) {
+    return `${line}\n[${result.media.kind} response: ${result.media.mimeType}, ${result.sizeBytes} bytes — shown to the user, not included here]`;
+  }
+  return `${line}\n${clip(JSON.stringify(result.body))}`;
+}
 
 function describeEndpoint(endpoint: Endpoint): string {
   const lines = [
@@ -118,7 +127,7 @@ export function toModelMessages(history: ChatMessage[], current: string): ModelM
         input: proposalInput(part.request)
       });
       const output = part.result
-        ? `HTTP ${part.result.status} ${part.result.statusText}\n${clip(JSON.stringify(part.result.body))}`
+        ? describeResult(part.result)
         : "The user has not run this request yet.";
       toolResults.push({
         type: "tool-result",

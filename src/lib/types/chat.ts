@@ -48,12 +48,32 @@ export interface ProposedRequest {
   authChoice?: number;
 }
 
-/** The outcome of actually executing a proposed request (mocked for now). */
+/** How a non-text response should be rendered. Extensible: add kinds as needed. */
+export type MediaKind = "image" | "audio" | "video" | "pdf" | "binary";
+
+/** A binary/media response captured as a data URL so the UI can render or offer it. */
+export interface ResponseMedia {
+  kind: MediaKind;
+  /** The response's MIME type, e.g. `image/png`. */
+  mimeType: string;
+  /** `data:<mime>;base64,…` — empty when the body was too large to capture. */
+  dataUrl: string;
+  /** Suggested download name, from Content-Disposition or the URL. */
+  filename?: string;
+  /** True when the body exceeded the size cap and couldn't be fully captured. */
+  truncated: boolean;
+}
+
+/** The outcome of actually executing a proposed request. */
 export interface ExecuteResult {
   status: number;
   statusText: string;
   headers: Record<string, string>;
   body: unknown;
+  /** The response's Content-Type, when present. */
+  contentType?: string;
+  /** Present when the response is binary/media rather than text/JSON. */
+  media?: ResponseMedia;
   /** Round-trip latency in milliseconds. */
   durationMs: number;
   /** Response body size in bytes. */

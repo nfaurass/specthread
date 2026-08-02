@@ -1,5 +1,5 @@
 import type { ExecutionPolicy } from "@/core/context";
-import { buildResult, readCappedText, serializeBody } from "@/core/execution/wire";
+import { buildResult, serializeBody } from "@/core/execution/wire";
 import { isPrivateHost } from "@/lib/server/net";
 import type { ProposedRequest } from "@/lib/types";
 
@@ -10,7 +10,7 @@ import type { ProposedRequest } from "@/lib/types";
 
 const DEFAULT_POLICY: ExecutionPolicy = {
   timeoutMs: 8000,
-  maxResponseKb: 512,
+  maxResponseKb: 2048,
   rejectPrivateHosts: true
 };
 
@@ -54,8 +54,7 @@ export async function POST(request: Request): Promise<Response> {
       signal: controller.signal,
       redirect: "follow"
     });
-    const text = await readCappedText(res, policy.maxResponseKb * 1024);
-    return Response.json(buildResult(res, text, startedAt));
+    return Response.json(await buildResult(res, policy.maxResponseKb * 1024, startedAt));
   } catch (err) {
     return Response.json({ error: describeFetchError(err) }, { status: 502 });
   } finally {

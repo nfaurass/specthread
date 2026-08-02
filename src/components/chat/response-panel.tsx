@@ -1,9 +1,10 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CodeBlock } from "@/components/ui/code-block";
 import { formatBytes } from "@/lib/metrics";
-import type { ExecuteResult } from "@/lib/types";
+import type { ExecuteResult, ResponseMedia } from "@/lib/types";
 
 interface ResponsePanelProps {
   result: ExecuteResult;
@@ -31,8 +32,12 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
         </span>
         <span className="text-stone-600">{result.durationMs} ms</span>
         <span className="text-stone-600">{formatBytes(result.sizeBytes)}</span>
-        <span className="text-stone-600">~{result.responseTokens} tok</span>
-        {canFormat && (
+        {result.media ? (
+          <span className="font-mono text-stone-500">{result.media.mimeType}</span>
+        ) : (
+          <span className="text-stone-600">~{result.responseTokens} tok</span>
+        )}
+        {!result.media && canFormat && (
           <button
             type="button"
             onClick={() => setPretty((p) => !p)}
@@ -43,7 +48,66 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
           </button>
         )}
       </div>
-      <CodeBlock code={body} className="border-t border-line" />
+      {result.media ? (
+        <MediaView media={result.media} />
+      ) : (
+        <CodeBlock code={body} className="border-t border-line" />
+      )}
+    </div>
+  );
+}
+
+/** Render a binary/media response: images/audio/video/pdf inline, anything else as a download. */
+function MediaView({ media }: { media: ResponseMedia }) {
+  if (media.truncated || !media.dataUrl) {
+    return (
+      <div className="border-t border-line px-3 py-6 text-center text-xs text-stone-600">
+        This {media.kind} response is too large to preview. Raise the response size limit in
+        Settings → Requests, or open the request URL directly.
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-line bg-surface-sunken p-3">
+      <div className="flex justify-center">
+        {media.kind === "image" && (
+          // biome-ignore lint/performance/noImgElement: raw API bytes as a data URL — next/image can't optimize these
+          <img
+            src={media.dataUrl}
+            alt={media.filename ?? "Response image"}
+            className="max-h-72 max-w-full rounded-md border border-line object-contain"
+          />
+        )}
+        {media.kind === "audio" && (
+          // biome-ignore lint/a11y/useMediaCaption: arbitrary API response has no caption track
+          <audio controls src={media.dataUrl} className="w-full" />
+        )}
+        {media.kind === "video" && (
+          // biome-ignore lint/a11y/useMediaCaption: arbitrary API response has no caption track
+          <video controls src={media.dataUrl} className="max-h-72 max-w-full rounded-md" />
+        )}
+        {media.kind === "pdf" && (
+          <iframe
+            title={media.filename ?? "PDF response"}
+            src={media.dataUrl}
+            className="h-72 w-full rounded-md border border-line bg-white"
+          />
+        )}
+        {media.kind === "binary" && (
+          <span className="py-4 text-xs text-stone-600">
+            Binary response ({media.mimeType}) — download to open.
+          </span>
+        )}
+      </div>
+      <a
+        href={media.dataUrl}
+        download={media.filename ?? "response"}
+        className="inline-flex items-center justify-center gap-1.5 self-center rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+      >
+        <Download size={13} />
+        Download{media.filename ? ` ${media.filename}` : ""}
+      </a>
     </div>
   );
 }

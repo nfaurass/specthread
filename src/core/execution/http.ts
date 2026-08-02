@@ -1,7 +1,7 @@
 import type { ExecuteResult, ProposedRequest } from "@/lib/types";
 import type { ExecutionPolicy } from "../context";
 import type { Executor } from "./contract";
-import { buildResult, errorResult, readCappedText, serializeBody } from "./wire";
+import { buildResult, errorResult, serializeBody } from "./wire";
 
 /**
  * Real executor. Fires the request from the browser first; on a network/CORS
@@ -30,7 +30,7 @@ async function tryDirect(
       signal: controller.signal,
       redirect: "follow"
     });
-    return buildResult(res, await readCappedText(res, policy.maxResponseKb * 1024), startedAt);
+    return await buildResult(res, policy.maxResponseKb * 1024, startedAt);
   } catch {
     // A timeout is a real outcome; anything else (CORS/network) falls back.
     if (controller.signal.aborted) return errorResult("Request timed out.", startedAt);
