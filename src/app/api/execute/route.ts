@@ -47,7 +47,9 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const res = await fetch(target, {
       method: req.method,
-      headers: req.headers,
+      // Some hosts (bot protection / CDNs) drop connections with no User-Agent;
+      // provide a default the request can still override.
+      headers: { "user-agent": "specthread/1.0 (+https://specthread.app)", ...req.headers },
       body: serializeBody(req),
       signal: controller.signal,
       redirect: "follow"
@@ -55,14 +57,21 @@ export async function POST(request: Request): Promise<Response> {
     const text = await readCappedText(res, policy.maxResponseKb * 1024);
     return Response.json(buildResult(res, text, startedAt));
   } catch (err) {
-    const message =
-      err instanceof Error && err.name === "AbortError"
-        ? "Request timed out."
-        : "Upstream request failed.";
-    return Response.json({ error: message }, { status: 502 });
+    return Response.json({ error: describeFetchError(err) }, { status: 502 });
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Surface the underlying reason a proxied fetch failed, not just a generic string. */
+function describeFetchError(err: unknown): string {
+  if (!(err instanceof Error)) return "Upstream request failed.";
+  if (err.name === "AbortError") return "Request timed out.";
+  // undici wraps the real reason (DNS/TLS/connection) in `err.cause`.
+  const cause = (err as { cause?: unknown }).cause;
+  const detail =
+    cause instanceof Error ? cause.message : typeof cause === "string" ? cause : err.message;
+  return detail ? `Upstream request failed: ${detail}` : "Upstream request failed.";
 }
 
 function extract(payload: unknown): { req?: ProposedRequest; policy: ExecutionPolicy } {
