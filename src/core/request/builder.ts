@@ -68,6 +68,68 @@ export function buildRequest(endpoint: Endpoint, context: RequestContext): Propo
   };
 }
 
+/** The model's proposeRequest tool call, before we ground it in the target context. */
+export interface RequestProposal {
+  method: string;
+  path: string;
+  pathParams?: Record<string, string>;
+  query?: Record<string, string>;
+  headers?: Record<string, string>;
+  body?: unknown;
+  rationale?: string;
+}
+
+/**
+ * Turn the model's proposeRequest tool call into a concrete request, applying the
+ * target-API context (base URL, auth, default headers) rather than trusting the
+ * model for those. Resolves against the spec when the operation is known.
+ */
+export function buildRequestFromProposal(
+  proposal: RequestProposal,
+  endpoints: Endpoint[],
+  context: RequestContext
+): ProposedRequest {
+  const method = proposal.method.toUpperCase() as HttpMethod;
+  const endpoint = endpoints.find((e) => e.method === method && e.path === proposal.path);
+  const base = (context.baseUrl.trim() || FALLBACK_BASE_URL).replace(/\/+$/, "");
+
+  // Seed param values from the spec, then overlay the model's choices.
+  const values = endpoint ? initialParamValues(endpoint.parameters) : {};
+  for (const [name, value] of Object.entries(proposal.pathParams ?? {}))
+    values[`path:${name}`] = value;
+  for (const [name, value] of Object.entries(proposal.query ?? {})) values[`query:${name}`] = value;
+
+  const headers = collectHeaders(context.defaultHeaders);
+  headers.Accept = "application/json";
+  for (const [name, value] of Object.entries(proposal.headers ?? {})) {
+    headers[name] = value;
+    values[`header:${name}`] = value;
+  }
+  const cookie = cookieHeader(endpoint?.parameters ?? [], values);
+  if (cookie) headers.Cookie = cookie;
+  if (context.auth && context.auth.value.trim().length > 0) {
+    headers[context.auth.name.trim() || "Authorization"] = context.auth.value;
+  }
+  if (proposal.body !== undefined) headers["Content-Type"] = "application/json";
+
+  let path = proposal.path;
+  for (const [name, value] of Object.entries(proposal.pathParams ?? {})) {
+    path = path.replaceAll(`{${name}}`, encodeURIComponent(value));
+  }
+  const search = new URLSearchParams(proposal.query ?? {}).toString();
+
+  return {
+    method,
+    url: `${base}${path}${search ? `?${search}` : ""}`,
+    headers,
+    body: proposal.body,
+    rationale: proposal.rationale ?? endpoint?.summary,
+    parameters: endpoint?.parameters,
+    target: { baseUrl: base, pathTemplate: proposal.path },
+    paramValues: values
+  } satisfies ProposedRequest;
+}
+
 /** Validate + parse an edited draft back into a request. Never throws. */
 export function parseDraft(base: ProposedRequest, draft: RequestDraft): ParseDraftResult {
   const trimmed = draft.bodyText.trim();
