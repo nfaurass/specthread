@@ -55,4 +55,10 @@ export interface ChatMessage {
   streaming?: boolean;
   /** Set when the turn failed (e.g. a provider API error) so the UI can show it. */
   error?: string;
+  /** Real token usage for the turn, reported by the provider. */
+  usage?: { inputTokens: number; outputTokens: number };
+  /** The provider's tool-call id for a proposed request — replayed into history. */
+  toolCallId?: string;
+  /** Behind-the-scenes narration + schema lookups, shown in a collapsed "Thinking" panel. */
+  reasoning?: string;
 }

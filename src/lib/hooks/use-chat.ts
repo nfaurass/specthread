@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { chatEngine, type ExecutionPolicy, executor, type RequestContext } from "@/core";
+import {
+  type ChatConfig,
+  chatEngine,
+  type ExecutionPolicy,
+  executor,
+  type RequestContext
+} from "@/core";
 import { prepareMessage } from "@/lib/references";
 import type { ChatMessage, Endpoint, ProposedRequest } from "@/lib/types";
 
@@ -13,10 +19,11 @@ interface UseChatParams {
   endpoints: Endpoint[];
   requestContext: RequestContext;
   executionPolicy: ExecutionPolicy;
+  chatConfig: ChatConfig | null;
 }
 
 /** Owns the conversation: message list, the composer, streaming, and execution. */
-export function useChat({ endpoints, requestContext, executionPolicy }: UseChatParams) {
+export function useChat({ endpoints, requestContext, executionPolicy, chatConfig }: UseChatParams) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [composerValue, setComposerValue] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -33,10 +40,11 @@ export function useChat({ endpoints, requestContext, executionPolicy }: UseChatP
   }, [executionPolicy]);
 
   const send = useCallback(async () => {
-    if (streaming) return;
+    if (streaming || !chatConfig) return;
     const prepared = prepareMessage(composerValue, endpoints);
     if (prepared.isEmpty) return;
 
+    const history = messagesRef.current;
     const userMessage: ChatMessage = { id: nextId("user"), role: "user", text: prepared.text };
     const assistantId = nextId("assistant");
     const assistantMessage: ChatMessage = {
@@ -51,21 +59,43 @@ export function useChat({ endpoints, requestContext, executionPolicy }: UseChatP
     setStreaming(true);
 
     let request: ProposedRequest | undefined;
+    let toolCallId: string | undefined;
     let error: string | undefined;
+    let usage: ChatMessage["usage"];
     try {
       for await (const event of chatEngine.sendTurn({
         text: prepared.text,
         endpoints,
         references: prepared.references,
-        context: requestContext
+        context: requestContext,
+        history,
+        config: chatConfig
       })) {
         if (event.type === "text") {
           const { delta } = event;
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + delta } : m))
           );
+        } else if (event.type === "reasoning") {
+          // Move any pre-lookup narration into the "Thinking" panel + note the
+          // lookup, and reset the answer buffer so the answer stays clean.
+          const { lookup } = event;
+          setMessages((prev) =>
+            prev.map((m) => {
+              if (m.id !== assistantId) return m;
+              const narration = m.text.trim() ? `${m.text.trim()}\n\n` : "";
+              return {
+                ...m,
+                reasoning: `${m.reasoning ?? ""}${narration}_Looked up \`${lookup}\`_\n\n`,
+                text: ""
+              };
+            })
+          );
         } else if (event.type === "request") {
           request = event.request;
+          toolCallId = event.toolCallId;
+        } else if (event.type === "usage") {
+          usage = { inputTokens: event.inputTokens, outputTokens: event.outputTokens };
         } else {
           error = event.message;
         }
@@ -75,10 +105,12 @@ export function useChat({ endpoints, requestContext, executionPolicy }: UseChatP
     }
 
     setMessages((prev) =>
-      prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, request, error } : m))
+      prev.map((m) =>
+        m.id === assistantId ? { ...m, streaming: false, request, toolCallId, error, usage } : m
+      )
     );
     setStreaming(false);
-  }, [composerValue, streaming, endpoints, requestContext]);
+  }, [composerValue, streaming, endpoints, requestContext, chatConfig]);
 
   // Runs (or re-runs) the proposed request. Re-running overwrites the previous
   // result; only concurrent runs of the same message are blocked.

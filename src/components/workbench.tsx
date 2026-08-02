@@ -6,12 +6,15 @@ import { ChatPane } from "@/components/chat/chat-pane";
 import { EndpointList } from "@/components/endpoints/endpoint-list";
 import { Header } from "@/components/layout/header";
 import { SpecLoader } from "@/components/spec/spec-loader";
-import { executionPolicyFromSettings, requestContextFromSettings } from "@/core";
+import {
+  chatConfigFromSettings,
+  executionPolicyFromSettings,
+  requestContextFromSettings
+} from "@/core";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useSpec } from "@/lib/hooks/use-spec";
 import { computeConversationMetrics } from "@/lib/metrics";
 import { useSettings } from "@/lib/settings/context";
-import { activeModel } from "@/lib/settings/models";
 import type { Endpoint } from "@/lib/types";
 
 export function Workbench() {
@@ -24,10 +27,11 @@ export function Workbench() {
   );
   const executionPolicy = useMemo(() => executionPolicyFromSettings(settings), [settings]);
   // A conversation can only start once a model is actually runnable (keyed provider).
-  const modelReady = useMemo(() => activeModel(settings) !== undefined, [settings]);
+  const chatConfig = useMemo(() => chatConfigFromSettings(settings), [settings]);
+  const modelReady = chatConfig !== null;
   const canChat = spec.hasSpec && modelReady;
 
-  const chat = useChat({ endpoints: spec.endpoints, requestContext, executionPolicy });
+  const chat = useChat({ endpoints: spec.endpoints, requestContext, executionPolicy, chatConfig });
   const metrics = useMemo(() => computeConversationMetrics(chat.messages), [chat.messages]);
 
   const composerPlaceholder = !spec.hasSpec
