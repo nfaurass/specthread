@@ -32,6 +32,8 @@ export interface MetricsSettings {
 export interface EndpointSettings {
   groupByTag: boolean;
   showMethodFilter: boolean;
+  /** Show which named schemas each endpoint uses (and, on schemas, their users). */
+  showSchemaUsage: boolean;
 }
 
 /** Chat composer behavior. */
@@ -111,7 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   generation: { temperature: 0.7, maxTokens: 4096 },
   chat: { sendOnEnter: true },
   metrics: { show: true, messages: true, tokens: true, requests: true, latency: true },
-  endpoints: { groupByTag: true, showMethodFilter: true },
+  endpoints: { groupByTag: true, showMethodFilter: true, showSchemaUsage: false },
   requests: {
     defaultHeaders: [],
     authHeaderName: "Authorization",

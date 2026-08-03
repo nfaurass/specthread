@@ -234,6 +234,48 @@ function parseTags(value: unknown): TagInfo[] {
   });
 }
 
+/** Where named schemas live in the document, by spec version. */
+const SCHEMA_REF_PREFIX = { v3: "#/components/schemas/", v2: "#/definitions/" } as const;
+
+/** The schema name a `$ref` points at, or undefined if it isn't a named-schema ref. */
+function schemaNameFromRef(ref: string, isV2: boolean): string | undefined {
+  const prefix = isV2 ? SCHEMA_REF_PREFIX.v2 : SCHEMA_REF_PREFIX.v3;
+  if (!ref.startsWith(prefix)) return undefined;
+  return ref.slice(prefix.length).replace(/~1/g, "/").replace(/~0/g, "~");
+}
+
+/**
+ * Walk any node (an operation, a parameter list, …) collecting every named
+ * component schema it references — following each `$ref` into its target so
+ * nested/transitive references are captured too. `visited` guards ref cycles.
+ */
+function collectSchemaRefs(
+  root: Obj,
+  node: unknown,
+  isV2: boolean,
+  found: Set<string>,
+  visited: Set<string>
+): void {
+  if (Array.isArray(node)) {
+    for (const item of node) collectSchemaRefs(root, item, isV2, found, visited);
+    return;
+  }
+  if (!isObject(node)) return;
+
+  const ref = asString(node.$ref);
+  if (ref) {
+    if (visited.has(ref)) return;
+    visited.add(ref);
+    const name = schemaNameFromRef(ref, isV2);
+    if (name) found.add(name);
+    collectSchemaRefs(root, resolveRef(root, ref), isV2, found, visited);
+    return;
+  }
+  for (const value of Object.values(node)) {
+    collectSchemaRefs(root, value, isV2, found, visited);
+  }
+}
+
 function parseSchemas(doc: Obj, isV2: boolean): SchemaInfo[] {
   const schemas = isV2 ? asRecord(doc.definitions) : asRecord(asRecord(doc.components).schemas);
   return Object.entries(schemas).map(([name, schema]) => ({
@@ -263,6 +305,12 @@ function flattenEndpoints(
       // Per-operation security overrides the global default (including `[]` = public).
       const security = parseSecurity(op.security) ?? globalSecurity;
 
+      // Named schemas this operation touches (body + params + responses).
+      const schemaNames = new Set<string>();
+      const visitedRefs = new Set<string>();
+      collectSchemaRefs(doc, op, isV2, schemaNames, visitedRefs);
+      collectSchemaRefs(doc, sharedParams, isV2, schemaNames, visitedRefs);
+
       endpoints.push({
         id: `${method}:${path}`,
         method,
@@ -271,7 +319,8 @@ function flattenEndpoints(
         summary: asString(op.summary) ?? asString(op.operationId),
         parameters: parseParameters(doc, [...sharedParams, ...asArray(op.parameters)], isV2),
         exampleBody,
-        security
+        security,
+        schemas: schemaNames.size > 0 ? [...schemaNames].sort() : undefined
       });
     }
   }

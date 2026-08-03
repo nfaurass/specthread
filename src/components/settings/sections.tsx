@@ -499,6 +499,17 @@ export function EndpointsSection() {
           onChange={(v) => setEp({ showMethodFilter: v })}
         />
       </SettingRow>
+      <SettingRow
+        label="Show schema usage"
+        htmlFor="schema-usage"
+        description="Cross-reference each endpoint with the schemas it uses, and each schema with the endpoints that use it."
+      >
+        <Toggle
+          id="schema-usage"
+          checked={e.showSchemaUsage}
+          onChange={(v) => setEp({ showSchemaUsage: v })}
+        />
+      </SettingRow>
     </Section>
   );
 }

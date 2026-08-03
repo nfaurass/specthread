@@ -65,6 +65,23 @@ export const EndpointList = memo(function EndpointList({
   );
   const shown = groups.reduce((n, g) => n + g.endpoints.length, 0);
 
+  const showSchemaUsage = settings.endpoints.showSchemaUsage;
+  // Stable lookup so the endpoint rows can resolve a used schema name to its info.
+  const schemaByName = useMemo(() => new Map(schemas.map((s) => [s.name, s])), [schemas]);
+  // Reverse index: which endpoints reference each schema (only built when shown).
+  const schemaUsage = useMemo(() => {
+    const map = new Map<string, string[]>();
+    if (!showSchemaUsage) return map;
+    for (const ep of endpoints) {
+      for (const name of ep.schemas ?? []) {
+        const list = map.get(name);
+        if (list) list.push(`${ep.method} ${ep.path}`);
+        else map.set(name, [`${ep.method} ${ep.path}`]);
+      }
+    }
+    return map;
+  }, [endpoints, showSchemaUsage]);
+
   function toggleMethod(method: HttpMethod) {
     setActiveMethods((prev) =>
       prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method]
@@ -105,7 +122,11 @@ export const EndpointList = memo(function EndpointList({
       )}
 
       {active === "schemas" ? (
-        <SchemasView schemas={schemas} onSelect={onSelectSchema} />
+        <SchemasView
+          schemas={schemas}
+          onSelect={onSelectSchema}
+          usage={showSchemaUsage ? schemaUsage : undefined}
+        />
       ) : (
         <>
           {/* Filter controls */}
@@ -202,6 +223,9 @@ export const EndpointList = memo(function EndpointList({
                               endpoint={endpoint}
                               selected={endpoint.id === selectedId}
                               onSelect={onSelect}
+                              showSchemaUsage={showSchemaUsage}
+                              schemaByName={schemaByName}
+                              onSelectSchema={onSelectSchema}
                             />
                           ))}
                         </div>
@@ -220,6 +244,9 @@ export const EndpointList = memo(function EndpointList({
                       endpoint={endpoint}
                       selected={endpoint.id === selectedId}
                       onSelect={onSelect}
+                      showSchemaUsage={showSchemaUsage}
+                      schemaByName={schemaByName}
+                      onSelectSchema={onSelectSchema}
                     />
                   ))}
               </div>
@@ -264,10 +291,13 @@ function TabButton({
 /** Browsable list of the spec's named schemas — mirrors the endpoint list. */
 function SchemasView({
   schemas,
-  onSelect
+  onSelect,
+  usage
 }: {
   schemas: SchemaInfo[];
   onSelect: (schema: SchemaInfo) => void;
+  /** Reverse map of schema name → endpoints using it; undefined = feature off. */
+  usage?: Map<string, string[]>;
 }) {
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => {
@@ -305,7 +335,12 @@ function SchemasView({
         ) : (
           <div className="flex flex-col gap-0.5">
             {filtered.map((schema) => (
-              <SchemaItem key={schema.name} schema={schema} onSelect={onSelect} />
+              <SchemaItem
+                key={schema.name}
+                schema={schema}
+                onSelect={onSelect}
+                usedBy={usage?.get(schema.name) ?? (usage ? [] : undefined)}
+              />
             ))}
           </div>
         )}
@@ -320,10 +355,13 @@ function SchemasView({
  */
 function SchemaItem({
   schema,
-  onSelect
+  onSelect,
+  usedBy
 }: {
   schema: SchemaInfo;
   onSelect: (schema: SchemaInfo) => void;
+  /** Endpoints referencing this schema; undefined = usage feature off. */
+  usedBy?: string[];
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -340,6 +378,18 @@ function SchemaItem({
             {schema.name}
           </span>
         </button>
+        {usedBy !== undefined && (
+          <span
+            title={
+              usedBy.length > 0
+                ? `Used by:\n${usedBy.join("\n")}`
+                : "Not referenced by any endpoint"
+            }
+            className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[10px] tabular-nums text-stone-500 ring-1 ring-line/70"
+          >
+            {usedBy.length === 1 ? "1 endpoint" : `${usedBy.length} endpoints`}
+          </span>
+        )}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}

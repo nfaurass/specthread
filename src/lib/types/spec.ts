@@ -16,6 +16,12 @@ export interface Endpoint {
   /** Example request body, if the operation takes one. */
   exampleBody?: unknown;
   /**
+   * Names of the named component schemas this operation references (transitively)
+   * across its request body, parameters, and responses — sorted, de-duplicated.
+   * Powers the optional schema↔endpoint cross-reference in the sidebar.
+   */
+  schemas?: string[];
+  /**
    * Effective security as an OR-list of AND-lists of scheme keys (the spec's
    * `security`, per-operation override falling back to the global one). Empty =
    * no auth required; each inner array is a set of schemes that must all apply.
