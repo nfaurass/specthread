@@ -1,7 +1,7 @@
 "use client";
 
 import { KeyRound } from "lucide-react";
-import { barButtonClass } from "@/components/ui/control";
+import { barButtonClass, noAutofill } from "@/components/ui/control";
 import { Field } from "@/components/ui/field";
 import { Popover } from "@/components/ui/popover";
 import { useSettings } from "@/lib/settings/context";
@@ -92,6 +92,7 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
               onChange={(e) => {
                 if (e.target.value !== "custom") onBaseUrlChange(e.target.value);
               }}
+              {...noAutofill}
               className="w-full truncate rounded-md border border-line bg-surface py-1.5 pl-2 pr-8 font-mono text-xs outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
             >
               {servers.map((s) => (
@@ -109,7 +110,7 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
             value={baseUrl}
             onChange={(e) => onBaseUrlChange(e.target.value)}
             placeholder="https://api.example.com"
-            autoComplete="off"
+            {...noAutofill}
             spellCheck={false}
             className={controlClass}
           />
@@ -139,7 +140,7 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
                 value={r.authHeaderName}
                 onChange={(e) => setReq({ authHeaderName: e.target.value })}
                 placeholder="Authorization"
-                autoComplete="off"
+                {...noAutofill}
                 spellCheck={false}
                 className={controlClass}
               />
@@ -148,7 +149,7 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
               <input
                 id="quick-auth-value"
                 type="password"
-                autoComplete="off"
+                {...noAutofill}
                 value={r.authHeaderValue}
                 onChange={(e) => setReq({ authHeaderValue: e.target.value })}
                 placeholder="Bearer …"
@@ -188,7 +189,7 @@ function SchemeInput({
             value={cred?.username ?? ""}
             onChange={(e) => onChange({ username: e.target.value })}
             placeholder="Username"
-            autoComplete="off"
+            {...noAutofill}
             spellCheck={false}
             className={controlClass}
           />
@@ -198,7 +199,7 @@ function SchemeInput({
             value={cred?.password ?? ""}
             onChange={(e) => onChange({ password: e.target.value })}
             placeholder="Password"
-            autoComplete="off"
+            {...noAutofill}
             className={controlClass}
           />
         </div>
@@ -209,7 +210,7 @@ function SchemeInput({
           value={cred?.value ?? ""}
           onChange={(e) => onChange({ value: e.target.value })}
           placeholder={scheme.type === "apiKey" ? "API key" : "Access token"}
-          autoComplete="off"
+          {...noAutofill}
           className={controlClass}
         />
       )}

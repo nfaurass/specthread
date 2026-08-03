@@ -264,6 +264,7 @@ function RequestEditor({
           value={method}
           onChange={(e) => setMethod(e.target.value as HttpMethod)}
           aria-label="Method"
+          autoComplete="off"
           className="shrink-0 rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
         >
           {HTTP_METHODS.map((m) => (

@@ -2,6 +2,7 @@
 
 import { Download, Plus, Trash2, Upload } from "lucide-react";
 import { useId, useRef } from "react";
+import { noAutofill } from "@/components/ui/control";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Toggle } from "@/components/ui/toggle";
 import { estimateTokens } from "@/lib/metrics";
@@ -46,7 +47,7 @@ export function ProvidersSection() {
           />
           <input
             type="password"
-            autoComplete="off"
+            {...noAutofill}
             value={p.apiKey}
             onChange={(e) => setProvider(p.id, { apiKey: e.target.value })}
             placeholder="sk-…"
@@ -146,6 +147,7 @@ export function ModelsSection() {
           <select
             value={m.provider}
             onChange={(e) => setModel(i, { provider: e.target.value })}
+            {...noAutofill}
             className={`${controlClass} w-full`}
             aria-label="Model provider"
           >
@@ -332,7 +334,7 @@ export function RequestsSection() {
           <input
             id="auth-value"
             type="password"
-            autoComplete="off"
+            {...noAutofill}
             value={r.authHeaderValue}
             onChange={(e) => setReq({ authHeaderValue: e.target.value })}
             placeholder="Bearer …"

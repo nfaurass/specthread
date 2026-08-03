@@ -23,3 +23,15 @@ export const barInputClass =
 /** A read-only info chip in the spec bar (metadata badges, the URL pill) — 32px tall. */
 export const barChipClass =
   "inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line bg-surface-sunken px-2.5 text-[11px] font-medium text-stone-600";
+
+/**
+ * Spread onto any field to fully disable autofill — the browser's own suggestions
+ * plus the common password managers (1Password / LastPass / Dashlane), which
+ * otherwise pop up on secret-looking inputs even with `autocomplete="off"`.
+ */
+export const noAutofill = {
+  autoComplete: "off",
+  "data-1p-ignore": true,
+  "data-lpignore": "true",
+  "data-form-type": "other"
+} as const;
