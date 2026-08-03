@@ -208,10 +208,17 @@ export function buildRequestFromProposal(
   }
   const { endpoint } = resolved;
 
+  // The model can send non-string param values (e.g. a numeric id); coerce so the
+  // string-typed value map never carries a number/boolean into `.trim()` calls.
+  const str = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : String(v));
+
   // Extracted path params (from a concrete path) are overridden by explicit ones;
   // the model's query merges over any embedded in the path.
-  const pathParams = { ...resolved.pathParams, ...(proposal.pathParams ?? {}) };
-  const query = { ...embeddedQuery, ...(proposal.query ?? {}) };
+  const pathParams: Record<string, string> = { ...resolved.pathParams };
+  for (const [name, value] of Object.entries(proposal.pathParams ?? {}))
+    pathParams[name] = str(value);
+  const query: Record<string, string> = { ...embeddedQuery };
+  for (const [name, value] of Object.entries(proposal.query ?? {})) query[name] = str(value);
 
   const values = initialParamValues(endpoint.parameters);
   for (const [name, value] of Object.entries(pathParams)) values[`path:${name}`] = value;
@@ -230,8 +237,8 @@ export function buildRequestFromProposal(
   const headers = collectHeaders(context.defaultHeaders);
   headers.Accept = "application/json";
   for (const [name, value] of Object.entries(proposal.headers ?? {})) {
-    headers[name] = value;
-    values[`header:${name}`] = value;
+    headers[name] = str(value);
+    values[`header:${name}`] = str(value);
   }
   for (const param of endpoint.parameters) {
     if (param.location !== "header") continue;

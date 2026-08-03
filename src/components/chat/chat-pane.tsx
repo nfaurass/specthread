@@ -60,11 +60,11 @@ export function ChatPane({
   const showMetrics = settings.metrics.show && messages.length > 0;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-canvas">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto px-6 pb-12"
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-12"
       >
         {messages.length === 0 ? (
           <EmptyState hasSpec={hasSpec} modelReady={modelReady} />

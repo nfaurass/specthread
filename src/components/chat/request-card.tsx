@@ -84,7 +84,7 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
       {/* Request line: method · copiable URL · run controls */}
       <div className="flex items-center gap-2 px-3 py-2.5">
         <MethodChip method={request.method} className="h-7 min-w-16" />
@@ -181,7 +181,7 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
           (request.body === undefined ? (
             <Empty>This request has no body.</Empty>
           ) : (
-            <CodeBlock code={JSON.stringify(request.body, null, 2)} />
+            <CodeBlock code={JSON.stringify(request.body, null, 2)} scroll={false} />
           ))}
 
         {tab === "headers" &&
@@ -198,7 +198,9 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
             </dl>
           ))}
 
-        {tab === "curl" && <CodeBlock code={curl} className="whitespace-pre-wrap break-all" />}
+        {tab === "curl" && (
+          <CodeBlock code={curl} className="whitespace-pre-wrap break-all" scroll={false} />
+        )}
 
         {tab === "response" &&
           (result ? (

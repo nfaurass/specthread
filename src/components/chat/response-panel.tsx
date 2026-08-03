@@ -21,7 +21,7 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
   );
 
   return (
-    <div className="flex flex-col">
+    <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[11px]">
         <span
           className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono font-semibold ${
@@ -51,7 +51,7 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
       {result.media ? (
         <MediaView media={result.media} />
       ) : (
-        <CodeBlock code={body} className="border-t border-line" />
+        <CodeBlock code={body} className="border-t border-line" scroll={false} />
       )}
     </div>
   );

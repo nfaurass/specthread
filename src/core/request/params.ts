@@ -36,7 +36,7 @@ export function renderUrl(
   let path = target.pathTemplate;
   const query = new URLSearchParams();
   for (const param of parameters) {
-    const value = values[paramKey(param)] ?? "";
+    const value = String(values[paramKey(param)] ?? "");
     if (param.location === "path") {
       const replacement = value.trim() === "" ? `{${param.name}}` : encodeURIComponent(value);
       path = path.replaceAll(`{${param.name}}`, replacement);
