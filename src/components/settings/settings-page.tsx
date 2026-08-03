@@ -3,6 +3,7 @@
 import { Header } from "@/components/layout/header";
 import {
   ChatSection,
+  ConversationsSection,
   DataSection,
   EndpointsSection,
   ModelsSection,
@@ -27,6 +28,7 @@ export function SettingsPage() {
           <ChatSection />
           <RequestsSection />
           <EndpointsSection />
+          <ConversationsSection />
           <DataSection />
         </div>
       </main>

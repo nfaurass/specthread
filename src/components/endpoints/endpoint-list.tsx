@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Loader2, Search } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CodeBlock } from "@/components/ui/code-block";
 import { filterAndGroupEndpoints } from "@/lib/endpoint";
@@ -34,6 +34,8 @@ interface EndpointListProps {
   onToggleTag: (tag: string) => void;
   /** When set, switch to the right tab and scroll/flash the referenced row. */
   focus?: SidebarFocus | null;
+  /** A spec is currently loading (show a spinner instead of the empty state). */
+  loading?: boolean;
 }
 
 type Tab = "endpoints" | "schemas";
@@ -51,7 +53,8 @@ export const EndpointList = memo(function EndpointList({
   onSelect,
   onSelectSchema,
   onToggleTag,
-  focus
+  focus,
+  loading
 }: EndpointListProps) {
   const { settings } = useSettings();
   const [tab, setTab] = useState<Tab>("endpoints");
@@ -128,11 +131,20 @@ export const EndpointList = memo(function EndpointList({
 
   if (endpoints.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
-        <p className="text-sm font-medium text-stone-600">No spec loaded</p>
-        <p className="text-xs text-stone-600">
-          Load an OpenAPI spec above to browse its endpoints.
-        </p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+        {loading ? (
+          <>
+            <Loader2 size={18} className="animate-spin text-stone-400" />
+            <p className="text-xs text-stone-600">Loading the spec…</p>
+          </>
+        ) : (
+          <>
+            <p className="text-sm font-medium text-stone-600">No spec loaded</p>
+            <p className="text-xs text-stone-600">
+              Load an OpenAPI spec above to browse its endpoints.
+            </p>
+          </>
+        )}
       </div>
     );
   }

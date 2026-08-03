@@ -15,6 +15,8 @@ const STORAGE_KEY = "specthread.settings";
 
 interface SettingsContextValue {
   settings: Settings;
+  /** True once settings have been loaded from storage on the client. */
+  hydrated: boolean;
   /** Shallow-merge top-level sections. Replace a whole section to change nested fields. */
   patch: (partial: Partial<Settings>) => void;
   /** Replace settings wholesale from imported JSON. Returns false if it wasn't usable. */
@@ -31,6 +33,7 @@ function mergeSettings(base: Settings, saved: Partial<Settings>): Settings {
     ...saved,
     generation: { ...base.generation, ...(saved.generation ?? {}) },
     chat: { ...base.chat, ...(saved.chat ?? {}) },
+    conversations: { ...base.conversations, ...(saved.conversations ?? {}) },
     metrics: { ...base.metrics, ...(saved.metrics ?? {}) },
     endpoints: { ...base.endpoints, ...(saved.endpoints ?? {}) },
     requests: { ...base.requests, ...(saved.requests ?? {}) },
@@ -85,8 +88,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(() => setSettings(DEFAULT_SETTINGS), []);
 
   const value = useMemo(
-    () => ({ settings, patch, importSettings, reset }),
-    [settings, patch, importSettings, reset]
+    () => ({ settings, hydrated, patch, importSettings, reset }),
+    [settings, hydrated, patch, importSettings, reset]
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

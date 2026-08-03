@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 import {
   type ChatConfig,
   chatEngine,
@@ -67,17 +74,21 @@ interface UseChatParams {
   requestContext: RequestContext;
   executionPolicy: ExecutionPolicy;
   chatConfig: ChatConfig | null;
+  /** Controlled message list (the active conversation) + its setter. */
+  messages: ChatMessage[];
+  setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
 }
 
-/** Owns the conversation: message list, the composer, streaming, and execution. */
+/** Drives the composer, streaming, and execution over a controlled message list. */
 export function useChat({
   endpoints,
   schemas,
   requestContext,
   executionPolicy,
-  chatConfig
+  chatConfig,
+  messages,
+  setMessages
 }: UseChatParams) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [composerValue, setComposerValue] = useState("");
   const [streaming, setStreaming] = useState(false);
   // The id of the single request part currently executing (only one at a time).
@@ -123,7 +134,7 @@ export function useChat({
       });
       return anyChanged ? next : prev;
     });
-  }, [requestContext]);
+  }, [requestContext, setMessages]);
 
   const send = useCallback(async () => {
     if (streaming || !chatConfig) return;
@@ -203,7 +214,7 @@ export function useChat({
       prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, error, usage } : m))
     );
     setStreaming(false);
-  }, [composerValue, streaming, endpoints, schemas, requestContext, chatConfig]);
+  }, [composerValue, streaming, endpoints, schemas, requestContext, chatConfig, setMessages]);
 
   // Runs (or re-runs) a proposed request part. Re-running overwrites the previous
   // result; only one request runs at a time across the whole conversation. Just
@@ -211,27 +222,33 @@ export function useChat({
   // so a frozen (already-run) card picks up a new base URL / credentials exactly
   // when the user chooses to re-execute it, and the request stored with the result
   // is the one that actually ran.
-  const confirm = useCallback(async (messageId: string, partId: string) => {
-    if (runningRef.current) return;
-    const message = messagesRef.current.find((m) => m.id === messageId);
-    const part = message?.parts?.find((p) => p.type === "request" && p.id === partId);
-    if (!part || part.type !== "request") return;
+  const confirm = useCallback(
+    async (messageId: string, partId: string) => {
+      if (runningRef.current) return;
+      const message = messagesRef.current.find((m) => m.id === messageId);
+      const part = message?.parts?.find((p) => p.type === "request" && p.id === partId);
+      if (!part || part.type !== "request") return;
 
-    const request = rebaseRequest(part.request, contextRef.current);
-    setRunningRequestId(partId);
-    const result = await executor.execute(request, policyRef.current);
-    setMessages((prev) =>
-      withRequestPart(prev, messageId, partId, (p) => ({ ...p, request, result }))
-    );
-    setRunningRequestId(null);
-  }, []);
+      const request = rebaseRequest(part.request, contextRef.current);
+      setRunningRequestId(partId);
+      const result = await executor.execute(request, policyRef.current);
+      setMessages((prev) =>
+        withRequestPart(prev, messageId, partId, (p) => ({ ...p, request, result }))
+      );
+      setRunningRequestId(null);
+    },
+    [setMessages]
+  );
 
   /** Apply user edits to a proposed request part; clears its result so it re-runs clean. */
-  const editRequest = useCallback((messageId: string, partId: string, request: ProposedRequest) => {
-    setMessages((prev) =>
-      withRequestPart(prev, messageId, partId, (p) => ({ ...p, request, result: undefined }))
-    );
-  }, []);
+  const editRequest = useCallback(
+    (messageId: string, partId: string, request: ProposedRequest) => {
+      setMessages((prev) =>
+        withRequestPart(prev, messageId, partId, (p) => ({ ...p, request, result: undefined }))
+      );
+    },
+    [setMessages]
+  );
 
   return {
     messages,

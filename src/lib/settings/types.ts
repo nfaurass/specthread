@@ -42,6 +42,17 @@ export interface ChatSettings {
   sendOnEnter: boolean;
 }
 
+/** Conversation persistence — how chats are saved per spec and restored. */
+export interface ConversationSettings {
+  /** Persist conversations to this browser. Off = kept only for the session. */
+  save: boolean;
+  /**
+   * How many conversations to keep per spec. Starting a new one past this evicts
+   * the oldest. 1 means a new conversation replaces the previous for that spec.
+   */
+  keepPerSpec: number;
+}
+
 export interface HeaderPair {
   id: string;
   name: string;
@@ -76,6 +87,7 @@ export interface Settings {
   systemPrompt: string;
   generation: GenerationSettings;
   chat: ChatSettings;
+  conversations: ConversationSettings;
   metrics: MetricsSettings;
   endpoints: EndpointSettings;
   requests: RequestSettings;
@@ -112,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
   generation: { temperature: 0.7, maxTokens: 4096 },
   chat: { sendOnEnter: true },
+  conversations: { save: true, keepPerSpec: 5 },
   metrics: { show: true, messages: true, tokens: true, requests: true, latency: true },
   endpoints: { groupByTag: true, showMethodFilter: true, showSchemaUsage: false },
   requests: {

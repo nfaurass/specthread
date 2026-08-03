@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComposerHandle } from "@/components/chat/chat-composer";
 import { ChatPane } from "@/components/chat/chat-pane";
 import { EndpointList, type SidebarFocus } from "@/components/endpoints/endpoint-list";
@@ -11,7 +11,9 @@ import {
   executionPolicyFromSettings,
   requestContextFromSettings
 } from "@/core";
+import { computeSpecKey, type StoredConversation, specLabel } from "@/lib/conversations";
 import { useChat } from "@/lib/hooks/use-chat";
+import { useConversations } from "@/lib/hooks/use-conversations";
 import { useSpec } from "@/lib/hooks/use-spec";
 import { computeConversationMetrics } from "@/lib/metrics";
 import type { ReferenceClick } from "@/lib/references";
@@ -38,14 +40,80 @@ export function Workbench() {
   const canChat = spec.hasSpec && modelReady;
 
   const schemas = useMemo(() => spec.meta?.schemas ?? [], [spec.meta]);
+
+  // Conversations are keyed to the loaded spec: opening a spec resumes its most
+  // recent chat, or starts fresh. Persistence + retention are governed by settings.
+  const specKey = useMemo(
+    () => (spec.hasSpec ? computeSpecKey(spec.input, spec.meta) : ""),
+    [spec.hasSpec, spec.input, spec.meta]
+  );
+  const specLabelValue = useMemo(() => specLabel(spec.input, spec.meta), [spec.input, spec.meta]);
+  const convo = useConversations({
+    specKey,
+    specLabel: specLabelValue,
+    enabled: settings.conversations.save,
+    keepPerSpec: settings.conversations.keepPerSpec
+  });
   const chat = useChat({
     endpoints: spec.endpoints,
     schemas,
     requestContext,
     executionPolicy,
-    chatConfig
+    chatConfig,
+    messages: convo.messages,
+    setMessages: convo.setMessages
   });
   const metrics = useMemo(() => computeConversationMetrics(chat.messages), [chat.messages]);
+
+  // Remember each loaded spec's source so its conversations can be reopened later
+  // from the home page, without reloading the spec by hand.
+  const { recordSpec } = convo;
+  useEffect(() => {
+    if (specKey && spec.input.trim()) recordSpec(specKey, spec.input, specLabelValue);
+  }, [specKey, spec.input, specLabelValue, recordSpec]);
+
+  // Saved conversations that can be reopened from the home page: they have messages
+  // and their spec's source is known, so opening them can reload the spec.
+  const landingConversations = useMemo(() => {
+    const openable = new Set(convo.specs.map((s) => s.key));
+    return convo.conversations.filter((c) => c.messages.length > 0 && openable.has(c.specKey));
+  }, [convo.conversations, convo.specs]);
+
+  // Open a saved conversation from the picker: make it active, then load its spec.
+  // The chat only shows once the spec is ready (see ChatPane), so the two land
+  // together; the spec-binding effect keeps this conversation active on load.
+  const handleOpenConversation = (conversation: StoredConversation) => {
+    convo.selectConversation(conversation.id);
+    if (specKey === conversation.specKey && spec.hasSpec) return;
+    const entry = convo.specs.find((e) => e.key === conversation.specKey);
+    if (entry) {
+      spec.setInput(entry.input);
+      void spec.load(entry.input);
+    }
+  };
+
+  // Start a fresh conversation for a spec from the picker, loading that spec.
+  const handleNewConversationForSpec = (key: string, label: string) => {
+    convo.newConversationForSpec(key, label);
+    if (specKey === key && spec.hasSpec) return;
+    const entry = convo.specs.find((e) => e.key === key);
+    if (entry) {
+      spec.setInput(entry.input);
+      void spec.load(entry.input);
+    }
+  };
+
+  // "New chat" (header): a fresh conversation with the spec already open — no reload.
+  const handleNewChat = () => {
+    if (specKey) convo.newConversationForSpec(specKey, specLabelValue);
+  };
+
+  // "Home" (header): unload the spec and drop back to the home page, where the
+  // conversation picker and the loader live. In-place, no full reload.
+  const handleHome = () => {
+    convo.deselect();
+    spec.reset();
+  };
 
   const composerPlaceholder = !spec.hasSpec
     ? "Load a spec to start chatting…"
@@ -89,7 +157,7 @@ export function Workbench() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
-      <Header />
+      <Header onHome={spec.hasSpec ? handleHome : undefined} />
 
       <SpecLoader
         value={spec.input}
@@ -101,6 +169,7 @@ export function Workbench() {
         onBaseUrlChange={spec.setBaseUrl}
         onChange={spec.setInput}
         onLoad={() => void spec.load(spec.input)}
+        onNewChat={handleNewChat}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -115,6 +184,7 @@ export function Workbench() {
             onSelectSchema={handleSelectSchema}
             onToggleTag={spec.toggleTag}
             focus={sidebarFocus}
+            loading={spec.loading}
           />
         </aside>
 
@@ -126,6 +196,7 @@ export function Workbench() {
           composerDisabled={chat.streaming || !canChat}
           composerPlaceholder={composerPlaceholder}
           hasSpec={spec.hasSpec}
+          specLoading={spec.loading}
           modelReady={modelReady}
           composerRef={composerRef}
           onComposerChange={chat.setComposerValue}
@@ -133,6 +204,11 @@ export function Workbench() {
           onConfirm={chat.confirm}
           onEditRequest={chat.editRequest}
           onReference={handleReference}
+          landingConversations={landingConversations}
+          landingSpecs={convo.specs}
+          onOpenConversation={handleOpenConversation}
+          onNewConversationForSpec={handleNewConversationForSpec}
+          onDeleteConversation={convo.deleteConversation}
         />
       </div>
     </div>

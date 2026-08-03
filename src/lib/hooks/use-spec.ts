@@ -42,6 +42,15 @@ export function useSpec() {
     }
   }, []);
 
+  /** Unload the current spec and return to the loader, keeping the input for a quick swap. */
+  const reset = useCallback(() => {
+    setEndpoints([]);
+    setMeta(null);
+    setBaseUrl("");
+    setSelectedId(null);
+    setError(null);
+  }, []);
+
   const toggleTag = useCallback((tag: string) => {
     setCollapsedTags((prev) => {
       const next = prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag];
@@ -64,6 +73,7 @@ export function useSpec() {
     baseUrl,
     setBaseUrl,
     load,
+    reset,
     hasSpec: endpoints.length > 0
   };
 }

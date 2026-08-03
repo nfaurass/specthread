@@ -6,6 +6,7 @@ import { noAutofill } from "@/components/ui/control";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Toggle } from "@/components/ui/toggle";
 import { verifyModel } from "@/core";
+import { clearConversations } from "@/lib/conversations";
 import { estimateTokens } from "@/lib/metrics";
 import { useSettings } from "@/lib/settings/context";
 import type { HeaderPair, ModelOption, ProviderProfile } from "@/lib/settings/types";
@@ -509,6 +510,87 @@ export function EndpointsSection() {
           checked={e.showSchemaUsage}
           onChange={(v) => setEp({ showSchemaUsage: v })}
         />
+      </SettingRow>
+    </Section>
+  );
+}
+
+export function ConversationsSection() {
+  const { settings, patch } = useSettings();
+  const c = settings.conversations;
+  const setConv = (partial: Partial<typeof c>) => patch({ conversations: { ...c, ...partial } });
+  const [cleared, setCleared] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  return (
+    <Section
+      title="Conversations"
+      description="Chats are saved per spec in this browser. Open the home page to pick one back up."
+    >
+      <SettingRow
+        label="Save conversations"
+        description="When off, chats live only for the current session and are never written to storage."
+        htmlFor="conv-save"
+      >
+        <Toggle id="conv-save" checked={c.save} onChange={(v) => setConv({ save: v })} />
+      </SettingRow>
+      <SettingRow
+        label="Conversations kept per spec"
+        description="Starting a new conversation past this evicts the oldest. 1 means a new one replaces the previous."
+        htmlFor="conv-keep"
+      >
+        <input
+          id="conv-keep"
+          type="number"
+          min={1}
+          max={50}
+          step={1}
+          value={c.keepPerSpec}
+          onChange={(e) =>
+            setConv({ keepPerSpec: Math.max(1, Math.floor(Number(e.target.value) || 1)) })
+          }
+          autoComplete="off"
+          className={`${controlClass} w-24`}
+        />
+      </SettingRow>
+      <SettingRow
+        label="Clear saved conversations"
+        description="Permanently delete every saved conversation from this browser."
+      >
+        {cleared ? (
+          <span className="text-xs font-medium text-positive">Cleared.</span>
+        ) : confirmClear ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                clearConversations();
+                setConfirmClear(false);
+                setCleared(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-method-delete/40 bg-method-delete/10 px-3 py-1.5 text-xs font-medium text-method-delete transition-colors hover:bg-method-delete/15"
+            >
+              <Trash2 size={13} />
+              Confirm clear
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmClear(false)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmClear(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+          >
+            <Trash2 size={13} />
+            Clear
+          </button>
+        )}
       </SettingRow>
     </Section>
   );

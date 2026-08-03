@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCw } from "lucide-react";
+import { Loader2, SquarePen } from "lucide-react";
 import { useState } from "react";
 import {
   barButtonClass,
@@ -24,6 +24,8 @@ interface SpecLoaderProps {
   onBaseUrlChange: (url: string) => void;
   onChange: (value: string) => void;
   onLoad: () => void;
+  /** Start a new conversation with the loaded spec (shown in the locked bar). */
+  onNewChat?: () => void;
 }
 
 type Mode = "url" | "paste";
@@ -37,7 +39,8 @@ export function SpecLoader({
   baseUrl,
   onBaseUrlChange,
   onChange,
-  onLoad
+  onLoad,
+  onNewChat
 }: SpecLoaderProps) {
   const [mode, setMode] = useState<Mode>("url");
 
@@ -66,15 +69,40 @@ export function SpecLoader({
             baseUrl={baseUrl}
             onBaseUrlChange={onBaseUrlChange}
           />
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            title="Reload the page to load a different spec"
-            className={barButtonClass}
-          >
-            <RotateCw size={14} />
-            Change spec
-          </button>
+          {onNewChat && (
+            <button
+              type="button"
+              onClick={onNewChat}
+              title="Start a new conversation with this spec"
+              className={barButtonClass}
+            >
+              <SquarePen size={14} />
+              New chat
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // While loading, the input turns into the spec bar's shape: a spinner plus the
+  // source being loaded, so it reads as "the spec, arriving" rather than a form.
+  if (loading) {
+    const url = /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
+    return (
+      <div className="border-b border-line/70 bg-surface">
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <Loader2 size={16} className="animate-spin text-stone-400" />
+            <span className="text-sm font-medium text-stone-600">Loading spec…</span>
+          </div>
+          {url && (
+            <div className={`${barChipClass} min-w-0 gap-1`}>
+              <code className="max-w-[24rem] truncate font-mono text-xs text-stone-500" title={url}>
+                {url}
+              </code>
+            </div>
+          )}
         </div>
       </div>
     );

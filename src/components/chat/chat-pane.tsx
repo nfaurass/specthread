@@ -1,12 +1,15 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, type Ref, useEffect, useRef } from "react";
+import type { SpecEntry, StoredConversation } from "@/lib/conversations";
 import type { ReferenceClick } from "@/lib/references";
 import { useSettings } from "@/lib/settings/context";
 import type { ChatMessage, ConversationMetrics as Metrics, ProposedRequest } from "@/lib/types";
 import { ChatComposer, type ComposerHandle } from "./chat-composer";
 import { ChatMessageView } from "./chat-message";
+import { ConversationLanding } from "./conversation-landing";
 
 interface ChatPaneProps {
   messages: ChatMessage[];
@@ -16,6 +19,8 @@ interface ChatPaneProps {
   composerDisabled: boolean;
   composerPlaceholder: string;
   hasSpec: boolean;
+  /** A spec is currently being loaded (e.g. after opening a saved conversation). */
+  specLoading: boolean;
   modelReady: boolean;
   composerRef: Ref<ComposerHandle>;
   onComposerChange: (value: string) => void;
@@ -23,6 +28,12 @@ interface ChatPaneProps {
   onConfirm: (messageId: string, partId: string) => void;
   onEditRequest: (messageId: string, partId: string, request: ProposedRequest) => void;
   onReference: (ref: ReferenceClick) => void;
+  /** Openable conversations for the home-page picker (no spec loaded). */
+  landingConversations: StoredConversation[];
+  landingSpecs: SpecEntry[];
+  onOpenConversation: (conversation: StoredConversation) => void;
+  onNewConversationForSpec: (specKey: string, label: string) => void;
+  onDeleteConversation: (id: string) => void;
 }
 
 export function ChatPane({
@@ -33,13 +44,19 @@ export function ChatPane({
   composerDisabled,
   composerPlaceholder,
   hasSpec,
+  specLoading,
   modelReady,
   composerRef,
   onComposerChange,
   onSend,
   onConfirm,
   onEditRequest,
-  onReference
+  onReference,
+  landingConversations,
+  landingSpecs,
+  onOpenConversation,
+  onNewConversationForSpec,
+  onDeleteConversation
 }: ChatPaneProps) {
   const { settings } = useSettings();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -69,8 +86,24 @@ export function ChatPane({
         onScroll={handleScroll}
         className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-12"
       >
-        {messages.length === 0 ? (
-          <EmptyState hasSpec={hasSpec} modelReady={modelReady} />
+        {!hasSpec ? (
+          // A conversation only appears once its spec has finished loading, so the
+          // two arrive together rather than showing a chat with no spec behind it.
+          specLoading ? (
+            <SpecLoading />
+          ) : landingConversations.length > 0 ? (
+            <ConversationLanding
+              conversations={landingConversations}
+              specs={landingSpecs}
+              onOpen={onOpenConversation}
+              onNew={onNewConversationForSpec}
+              onDelete={onDeleteConversation}
+            />
+          ) : (
+            <EmptyState hasSpec={false} modelReady={modelReady} />
+          )
+        ) : messages.length === 0 ? (
+          <EmptyState hasSpec modelReady={modelReady} />
         ) : (
           <div className="mx-auto flex max-w-5xl flex-col gap-8 py-6">
             {messages.map((message) => (
@@ -99,6 +132,15 @@ export function ChatPane({
           onSend={onSend}
         />
       </div>
+    </div>
+  );
+}
+
+function SpecLoading() {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+      <Loader2 size={20} className="animate-spin text-stone-400" />
+      <p className="text-sm text-stone-600">Loading the spec…</p>
     </div>
   );
 }
