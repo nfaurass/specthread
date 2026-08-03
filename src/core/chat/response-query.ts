@@ -129,12 +129,23 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
       message: "The user hasn't run any request yet, so there's nothing to inspect."
     };
   }
-  const response = findResponse(responses, args.endpoint);
-  if (!response) {
-    const available = responses.map((r) => r.label).join(", ");
+  const available = responses.map((r) => r.label).join(", ");
+
+  // The model sometimes calls this without an endpoint. Don't crash on it —
+  // point it at what's actually inspectable.
+  const endpoint = typeof args.endpoint === "string" ? args.endpoint.trim() : "";
+  if (!endpoint) {
     return {
       found: false,
-      message: `No run response matches "${args.endpoint}". Available: ${available}.`
+      message: `Specify which response to inspect as "METHOD /path". Available: ${available}.`
+    };
+  }
+
+  const response = findResponse(responses, endpoint);
+  if (!response) {
+    return {
+      found: false,
+      message: `No run response matches "${endpoint}". Available: ${available}.`
     };
   }
 

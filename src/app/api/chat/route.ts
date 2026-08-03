@@ -41,6 +41,20 @@ const proposeRequestTool = tool({
   })
 });
 
+// Turn a finish reason into a user-facing note, or null when the turn ended
+// cleanly ("stop" for a normal answer, "tool-calls" when a request was proposed).
+// "error" is skipped here — an error part is already emitted inside the loop.
+function describeCutoff(reason: string): string | null {
+  switch (reason) {
+    case "length":
+      return "The response was cut off — it reached the max output token limit. Raise “Max tokens” in Settings → Generation (reasoning models spend some of that budget on hidden thinking).";
+    case "content-filter":
+      return "The provider stopped the response early because its content filter was triggered.";
+    default:
+      return null;
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   let payload: ChatPayload;
   try {
@@ -189,8 +203,11 @@ export async function POST(request: Request): Promise<Response> {
               const input = part.input as { name: string };
               emit({ type: "reasoning", lookup: `#${input.name}` });
             } else if (part.toolName === "queryResponse") {
-              const input = part.input as { endpoint: string };
-              emit({ type: "reasoning", lookup: `response ${input.endpoint}` });
+              const input = part.input as { endpoint?: string };
+              emit({
+                type: "reasoning",
+                lookup: `response ${input.endpoint?.trim() || "(unspecified)"}`
+              });
             } else if (part.toolName === "proposeRequest") {
               try {
                 const built = buildRequestFromProposal(
@@ -218,6 +235,15 @@ export async function POST(request: Request): Promise<Response> {
             emit({ type: "error", message: info.message, detail: info.detail, source: "model" });
           }
         }
+
+        // How did the turn actually end? A clean answer finishes with "stop";
+        // proposing a request finishes with "tool-calls". Anything else means the
+        // reply was cut short — most often "length" (hit the output-token cap,
+        // which hidden reasoning tokens can exhaust even on a short answer). We
+        // surface it so a truncated message reads as truncated, not as complete.
+        const finishReason = await result.finishReason;
+        const cutoff = describeCutoff(finishReason);
+        if (cutoff) emit({ type: "error", message: cutoff, source: "cutoff" });
 
         const usage = await result.totalUsage;
         emit({

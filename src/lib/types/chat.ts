@@ -84,8 +84,11 @@ export interface ExecuteResult {
 
 export type ChatRole = "user" | "assistant";
 
-/** Where a turn error originated, for a human-readable category in the UI. */
-export type ChatErrorSource = "model" | "provider" | "request" | "server" | "network";
+/**
+ * Where a turn error originated, for a human-readable category in the UI.
+ * "cutoff" is a soft notice (the reply was truncated), not a failure.
+ */
+export type ChatErrorSource = "model" | "provider" | "request" | "server" | "network" | "cutoff";
 
 /** A rich, showable error for a failed turn — headline plus full technical detail. */
 export interface ChatError {

@@ -65,7 +65,12 @@ export const ChatMessageView = memo(function ChatMessageView({
 
       {showLoader && <TypingDots />}
 
-      {message.error && <ErrorPanel error={message.error} />}
+      {message.error &&
+        (message.error.source === "cutoff" ? (
+          <CutoffNotice message={message.error.message} />
+        ) : (
+          <ErrorPanel error={message.error} />
+        ))}
     </div>
   );
 });
@@ -75,8 +80,22 @@ const SOURCE_LABEL: Record<NonNullable<ChatError["source"]>, string> = {
   provider: "The AI provider request failed",
   request: "Couldn't build a valid request from the spec",
   server: "Something went wrong while handling the turn",
-  network: "Couldn't reach the service"
+  network: "Couldn't reach the service",
+  cutoff: "Response cut off"
 };
+
+/** A soft amber notice that the reply was truncated (not a failure). */
+function CutoffNotice({ message }: { message: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-700">
+      <div className="flex items-center gap-1.5 font-semibold">
+        <TriangleAlert size={14} className="shrink-0" />
+        {SOURCE_LABEL.cutoff}
+      </div>
+      <p className="mt-1 whitespace-pre-wrap break-words text-amber-700/90">{message}</p>
+    </div>
+  );
+}
 
 /** A detailed, expandable error: category + summary + full technical trace. */
 function ErrorPanel({ error }: { error: ChatError }) {
