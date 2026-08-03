@@ -8,7 +8,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 
-[Try it live](#) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Contributing](#contributing)
+[Try it live](https://specthread.vercel.app/) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Contributing](#contributing)
 
 </div>
 
@@ -18,7 +18,7 @@ specthread loads an OpenAPI spec and lets you talk to it. You ask what you want 
 plain words, it writes the real HTTP request, and you run it right there. You bring your own
 model key.
 
-There's a [hosted version](#) for anyone who just wants to try it
+There's a [hosted version](https://specthread.vercel.app/) for anyone who just wants to try it
 without setting anything up. If you'd rather keep everything on your own machine, you can
 self-host it just as easily. That's what it's built for.
 
