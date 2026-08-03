@@ -9,6 +9,7 @@ import {
 import { prepareMessage } from "@/lib/references";
 import type {
   AssistantPart,
+  ChatError,
   ChatMessage,
   Endpoint,
   ProposedRequest,
@@ -111,7 +112,7 @@ export function useChat({
     setComposerValue("");
     setStreaming(true);
 
-    let error: string | undefined;
+    let error: ChatError | undefined;
     let usage: ChatMessage["usage"];
     try {
       for await (const event of chatEngine.sendTurn({
@@ -154,11 +155,15 @@ export function useChat({
         } else if (event.type === "usage") {
           usage = { inputTokens: event.inputTokens, outputTokens: event.outputTokens };
         } else {
-          error = event.message;
+          error = event.error;
         }
       }
     } catch (err) {
-      error = err instanceof Error ? err.message : "The model request failed. Please try again.";
+      error = {
+        message: "The model request failed. Please try again.",
+        detail: err instanceof Error ? (err.stack ?? err.message) : String(err),
+        source: "network"
+      };
     }
 
     setMessages((prev) =>

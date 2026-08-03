@@ -191,23 +191,30 @@ export async function POST(request: Request): Promise<Response> {
               const input = part.input as { endpoint: string };
               emit({ type: "reasoning", lookup: `response ${input.endpoint}` });
             } else if (part.toolName === "proposeRequest") {
-              const built = buildRequestFromProposal(
-                part.input as RequestProposal,
-                endpoints,
-                context
-              );
-              if (built.ok) {
-                emit({ type: "request", request: built.request, toolCallId: part.toolCallId });
-              } else {
-                emit({ type: "error", message: built.error });
+              try {
+                const built = buildRequestFromProposal(
+                  part.input as RequestProposal,
+                  endpoints,
+                  context
+                );
+                if (built.ok) {
+                  emit({ type: "request", request: built.request, toolCallId: part.toolCallId });
+                } else {
+                  emit({ type: "error", message: built.error, source: "request" });
+                }
+              } catch (err) {
+                const info = serializeError(err);
+                emit({
+                  type: "error",
+                  message: `Couldn't build the proposed request: ${info.message}`,
+                  detail: info.detail,
+                  source: "server"
+                });
               }
             }
           } else if (part.type === "error") {
-            emit({
-              type: "error",
-              message:
-                part.error instanceof Error ? part.error.message : "The model request failed."
-            });
+            const info = serializeError(part.error);
+            emit({ type: "error", message: info.message, detail: info.detail, source: "model" });
           }
         }
 
@@ -218,10 +225,8 @@ export async function POST(request: Request): Promise<Response> {
           outputTokens: usage.outputTokens ?? 0
         });
       } catch (err) {
-        emit({
-          type: "error",
-          message: err instanceof Error ? err.message : "The model request failed."
-        });
+        const info = serializeError(err);
+        emit({ type: "error", message: info.message, detail: info.detail, source: "provider" });
       } finally {
         controller.close();
       }
@@ -234,4 +239,41 @@ export async function POST(request: Request): Promise<Response> {
       "Cache-Control": "no-cache, no-transform"
     }
   });
+}
+
+function safeJson(value: unknown): string {
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * Pull everything useful out of an error for the UI: a short message plus a full
+ * detail blob (stack, cause, and any provider-specific fields the AI SDK attaches
+ * — status code, response body, request URL). Nothing is swallowed.
+ */
+function serializeError(err: unknown): { message: string; detail: string } {
+  if (err instanceof Error) {
+    const detail: string[] = [err.stack ?? `${err.name}: ${err.message}`];
+    const extra = err as unknown as Record<string, unknown>;
+    for (const key of ["name", "statusCode", "status", "code", "url", "responseBody", "data"]) {
+      const value = extra[key];
+      if (value !== undefined) {
+        detail.push(`${key}: ${typeof value === "string" ? value : safeJson(value)}`);
+      }
+    }
+    if (extra.cause) {
+      const cause = extra.cause;
+      detail.push(
+        `cause: ${cause instanceof Error ? (cause.stack ?? cause.message) : safeJson(cause)}`
+      );
+    }
+    return { message: err.message || err.name || "Unknown error", detail: detail.join("\n\n") };
+  }
+  return {
+    message: typeof err === "string" ? err : "Unknown error",
+    detail: safeJson(err)
+  };
 }

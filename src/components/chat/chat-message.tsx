@@ -1,6 +1,6 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import { memo } from "react";
-import type { ChatMessage, ProposedRequest } from "@/lib/types";
+import type { ChatError, ChatMessage, ProposedRequest } from "@/lib/types";
 import { Markdown } from "./markdown";
 import { RequestCard } from "./request-card";
 
@@ -41,14 +41,14 @@ export const ChatMessageView = memo(function ChatMessageView({
     streaming && ((parts.length === 0 && !message.reasoning) || lastPart?.type === "request");
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {message.reasoning && (
         <ReasoningPanel text={message.reasoning} active={streaming && parts.length === 0} />
       )}
 
       {parts.map((part) =>
         part.type === "text" ? (
-          <div key={part.id} className="text-sm leading-relaxed text-stone-800">
+          <div key={part.id} className="min-w-0 text-sm leading-relaxed text-stone-800">
             <Markdown text={part.text} />
           </div>
         ) : (
@@ -65,14 +65,41 @@ export const ChatMessageView = memo(function ChatMessageView({
 
       {showLoader && <TypingDots />}
 
-      {message.error && (
-        <div className="rounded-lg border border-method-delete/30 bg-method-delete/10 px-3 py-2 text-xs leading-relaxed text-method-delete">
-          {message.error}
-        </div>
-      )}
+      {message.error && <ErrorPanel error={message.error} />}
     </div>
   );
 });
+
+const SOURCE_LABEL: Record<NonNullable<ChatError["source"]>, string> = {
+  model: "The AI model returned an error",
+  provider: "The AI provider request failed",
+  request: "Couldn't build a valid request from the spec",
+  server: "Something went wrong while handling the turn",
+  network: "Couldn't reach the service"
+};
+
+/** A detailed, expandable error: category + summary + full technical trace. */
+function ErrorPanel({ error }: { error: ChatError }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-method-delete/30 bg-method-delete/10 px-3 py-2.5 text-xs leading-relaxed text-method-delete">
+      <div className="flex items-center gap-1.5 font-semibold">
+        <TriangleAlert size={14} className="shrink-0" />
+        {SOURCE_LABEL[error.source ?? "server"]}
+      </div>
+      <p className="mt-1 whitespace-pre-wrap break-words text-method-delete/90">{error.message}</p>
+      {error.detail && (
+        <details className="mt-2">
+          <summary className="cursor-pointer select-none text-[11px] font-medium text-method-delete/80 underline decoration-dotted underline-offset-2 hover:text-method-delete [&::-webkit-details-marker]:hidden">
+            Technical details
+          </summary>
+          <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded border border-method-delete/20 bg-method-delete/5 p-2 font-mono text-[11px] leading-relaxed text-method-delete/90">
+            {error.detail}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}
 
 /** A quiet three-dot loader shown while the assistant is thinking between chunks. */
 function TypingDots() {

@@ -1,4 +1,4 @@
-import type { ChatMessage, Endpoint, ProposedRequest, SchemaInfo } from "@/lib/types";
+import type { ChatError, ChatMessage, Endpoint, ProposedRequest, SchemaInfo } from "@/lib/types";
 import type { ChatConfig, RequestContext } from "../context";
 
 /** One increment of a streamed assistant turn. */
@@ -7,7 +7,7 @@ export type TurnEvent =
   | { type: "request"; request: ProposedRequest; toolCallId: string }
   | { type: "reasoning"; lookup: string }
   | { type: "usage"; inputTokens: number; outputTokens: number }
-  | { type: "error"; message: string };
+  | { type: "error"; error: ChatError };
 
 export interface ChatTurnInput {
   text: string;

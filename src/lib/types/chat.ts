@@ -84,6 +84,19 @@ export interface ExecuteResult {
 
 export type ChatRole = "user" | "assistant";
 
+/** Where a turn error originated, for a human-readable category in the UI. */
+export type ChatErrorSource = "model" | "provider" | "request" | "server" | "network";
+
+/** A rich, showable error for a failed turn — headline plus full technical detail. */
+export interface ChatError {
+  /** Short, human-readable summary. */
+  message: string;
+  /** Full technical detail (stack, provider response body, cause) for the disclosure. */
+  detail?: string;
+  /** Origin, used to label and explain what went wrong. */
+  source?: ChatErrorSource;
+}
+
 /**
  * One ordered block of an assistant turn. A single reply interleaves prose with
  * any number of proposed requests, e.g. text → request → text → request, so the
@@ -110,8 +123,8 @@ export interface ChatMessage {
   parts?: AssistantPart[];
   /** True while this assistant message is still streaming in. */
   streaming?: boolean;
-  /** Set when the turn failed (e.g. a provider API error) so the UI can show it. */
-  error?: string;
+  /** Set when the turn failed (provider/model/request/server error) so the UI can show it. */
+  error?: ChatError;
   /** Real token usage for the turn, reported by the provider. */
   usage?: { inputTokens: number; outputTokens: number };
   /** Behind-the-scenes schema lookups, shown in a collapsed "Thinking" panel. */

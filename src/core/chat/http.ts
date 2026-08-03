@@ -1,4 +1,4 @@
-import type { ProposedRequest } from "@/lib/types";
+import type { ChatError, ProposedRequest } from "@/lib/types";
 import type { ChatEngine, TurnEvent } from "./contract";
 
 /** Events the `/api/chat` SSE stream emits (mirrors the route). */
@@ -7,7 +7,7 @@ type ServerEvent =
   | { type: "request"; request: ProposedRequest; toolCallId: string }
   | { type: "reasoning"; lookup: string }
   | { type: "usage"; inputTokens: number; outputTokens: number }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; detail?: string; source?: ChatError["source"] };
 
 /** Real chat engine: POST the turn to `/api/chat` and stream events back. */
 export const httpChatEngine: ChatEngine = {
@@ -28,13 +28,20 @@ export const httpChatEngine: ChatEngine = {
           config: input.config
         })
       });
-    } catch {
-      yield { type: "error", message: "Couldn't reach the model service." };
+    } catch (err) {
+      yield {
+        type: "error",
+        error: {
+          message: "Couldn't reach the model service.",
+          detail: err instanceof Error ? (err.stack ?? err.message) : String(err),
+          source: "network"
+        }
+      };
       return;
     }
 
     if (!response.ok || !response.body) {
-      yield { type: "error", message: await errorMessage(response) };
+      yield { type: "error", error: await errorFromResponse(response) };
       return;
     }
 
@@ -80,16 +87,27 @@ function toTurnEvent(event: ServerEvent): TurnEvent {
     case "usage":
       return { type: "usage", inputTokens: event.inputTokens, outputTokens: event.outputTokens };
     default:
-      return { type: "error", message: event.message };
+      return {
+        type: "error",
+        error: { message: event.message, detail: event.detail, source: event.source }
+      };
   }
 }
 
-async function errorMessage(response: Response): Promise<string> {
+/** Turn a non-OK /api/chat response into a rich error (status + any body). */
+async function errorFromResponse(response: Response): Promise<ChatError> {
+  let body = "";
+  let message = "The model service returned an error.";
   try {
-    const data = (await response.json()) as { error?: string };
-    if (typeof data.error === "string") return data.error;
+    body = await response.text();
+    const data = JSON.parse(body) as { error?: string };
+    if (typeof data.error === "string") message = data.error;
   } catch {
-    // not JSON — fall through
+    // not JSON — keep the raw text as detail
   }
-  return "The model request failed.";
+  return {
+    message,
+    detail: `HTTP ${response.status} ${response.statusText}${body ? `\n\n${body}` : ""}`,
+    source: "provider"
+  };
 }
