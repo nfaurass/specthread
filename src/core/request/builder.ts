@@ -102,25 +102,130 @@ export interface RequestProposal {
   rationale?: string;
 }
 
+/** The result of grounding a model proposal: a concrete request, or a validation error. */
+export type BuiltProposal = { ok: true; request: ProposedRequest } | { ok: false; error: string };
+
+/** Split a proposal path (possibly a full URL, possibly with a query) into pieces. */
+function splitPathQuery(raw: string): { pathname: string; query: Record<string, string> } {
+  let work = raw.trim();
+  let search = "";
+  if (/^https?:\/\//i.test(work)) {
+    try {
+      const u = new URL(work);
+      work = u.pathname;
+      search = u.search.replace(/^\?/, "");
+    } catch {
+      // not a valid absolute URL — treat the whole thing as a path
+    }
+  }
+  const qi = work.indexOf("?");
+  if (qi >= 0) {
+    search = work.slice(qi + 1);
+    work = work.slice(0, qi);
+  }
+  if (!work.startsWith("/")) work = `/${work}`;
+  return { pathname: work, query: Object.fromEntries(new URLSearchParams(search)) };
+}
+
+/** The path portion of the configured base URL (e.g. `/api/v3`), for prefix stripping. */
+function basePathOf(base: string): string {
+  try {
+    return new URL(base).pathname.replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+/** Match a concrete path against a `{param}` template; returns extracted values or null. */
+function matchTemplate(template: string, concrete: string): Record<string, string> | null {
+  const t = template.split("/");
+  const c = concrete.split("/");
+  if (t.length !== c.length) return null;
+  const params: Record<string, string> = {};
+  for (let i = 0; i < t.length; i++) {
+    const slot = /^\{(.+)\}$/.exec(t[i]);
+    if (slot) params[slot[1]] = decodeURIComponent(c[i] ?? "");
+    else if (t[i] !== c[i]) return null;
+  }
+  return params;
+}
+
 /**
- * Turn the model's proposeRequest tool call into a concrete request, applying the
- * target-API context (base URL, auth, default headers) rather than trusting the
- * model for those. Resolves against the spec when the operation is known.
+ * Resolve a proposed method + path to a real spec endpoint, tolerating a concrete
+ * path (params filled in) or a leading base path — but never inventing one. This
+ * is the hard existence check: no match means the proposal is rejected.
+ */
+function resolveEndpoint(
+  method: HttpMethod,
+  pathname: string,
+  endpoints: Endpoint[],
+  basePath: string
+): { endpoint: Endpoint; pathParams: Record<string, string> } | null {
+  const sameMethod = endpoints.filter((e) => e.method === method);
+  const trimmed = pathname.replace(/\/+$/, "") || "/";
+  const candidates = new Set([pathname, trimmed]);
+  // The model sometimes prepends the base path (e.g. `/api/v3/pets`); strip it.
+  if (basePath && pathname.startsWith(`${basePath}/`)) {
+    const stripped = pathname.slice(basePath.length);
+    candidates.add(stripped);
+    candidates.add(stripped.replace(/\/+$/, "") || "/");
+  }
+
+  for (const candidate of candidates) {
+    const exact = sameMethod.find((e) => e.path === candidate);
+    if (exact) return { endpoint: exact, pathParams: {} };
+  }
+  for (const candidate of candidates) {
+    for (const endpoint of sameMethod) {
+      const params = matchTemplate(endpoint.path, candidate);
+      if (params) return { endpoint, pathParams: params };
+    }
+  }
+  return null;
+}
+
+/**
+ * Turn the model's proposeRequest tool call into a concrete request. Hard-validates
+ * that the endpoint exists in the spec, then rebuilds the URL from the *configured*
+ * base + the endpoint's canonical template — so a base URL the model invented (or
+ * doubled up) is always discarded. Returns an error instead of a bogus request.
  */
 export function buildRequestFromProposal(
   proposal: RequestProposal,
   endpoints: Endpoint[],
   context: RequestContext
-): ProposedRequest {
+): BuiltProposal {
   const method = proposal.method.toUpperCase() as HttpMethod;
-  const endpoint = endpoints.find((e) => e.method === method && e.path === proposal.path);
   const base = (context.baseUrl.trim() || FALLBACK_BASE_URL).replace(/\/+$/, "");
+  const { pathname, query: embeddedQuery } = splitPathQuery(proposal.path);
 
-  // Seed param values from the spec, then overlay the model's choices.
-  const values = endpoint ? initialParamValues(endpoint.parameters) : {};
-  for (const [name, value] of Object.entries(proposal.pathParams ?? {}))
-    values[`path:${name}`] = value;
-  for (const [name, value] of Object.entries(proposal.query ?? {})) values[`query:${name}`] = value;
+  const resolved = resolveEndpoint(method, pathname, endpoints, basePathOf(base));
+  if (!resolved) {
+    return {
+      ok: false,
+      error: `The assistant proposed ${method} ${proposal.path}, which isn't an endpoint in the loaded spec — skipped.`
+    };
+  }
+  const { endpoint } = resolved;
+
+  // Extracted path params (from a concrete path) are overridden by explicit ones;
+  // the model's query merges over any embedded in the path.
+  const pathParams = { ...resolved.pathParams, ...(proposal.pathParams ?? {}) };
+  const query = { ...embeddedQuery, ...(proposal.query ?? {}) };
+
+  const values = initialParamValues(endpoint.parameters);
+  for (const [name, value] of Object.entries(pathParams)) values[`path:${name}`] = value;
+
+  // Declared query params flow through values (shown in the Params tab); any
+  // undeclared ones are appended to the URL as-is.
+  const declaredQuery = new Set(
+    endpoint.parameters.filter((p) => p.location === "query").map((p) => p.name)
+  );
+  const extraQuery: Record<string, string> = {};
+  for (const [name, value] of Object.entries(query)) {
+    if (declaredQuery.has(name)) values[`query:${name}`] = value;
+    else extraQuery[name] = value;
+  }
 
   const headers = collectHeaders(context.defaultHeaders);
   headers.Accept = "application/json";
@@ -128,33 +233,36 @@ export function buildRequestFromProposal(
     headers[name] = value;
     values[`header:${name}`] = value;
   }
-  const cookie = cookieHeader(endpoint?.parameters ?? [], values);
+  for (const param of endpoint.parameters) {
+    if (param.location !== "header") continue;
+    const value = values[paramKey(param)];
+    if (value) headers[param.name] = value;
+  }
+  const cookie = cookieHeader(endpoint.parameters, values);
   if (cookie) headers.Cookie = cookie;
   if (context.auth && context.auth.value.trim().length > 0) {
     headers[context.auth.name.trim() || "Authorization"] = context.auth.value;
   }
   if (proposal.body !== undefined) headers["Content-Type"] = "application/json";
 
-  let path = proposal.path;
-  for (const [name, value] of Object.entries(proposal.pathParams ?? {})) {
-    path = path.replaceAll(`{${name}}`, encodeURIComponent(value));
-  }
-  const search = new URLSearchParams(proposal.query ?? {}).toString();
-
-  return withSpecAuth(
-    {
-      method,
-      url: `${base}${path}${search ? `?${search}` : ""}`,
-      headers,
-      body: proposal.body,
-      rationale: proposal.rationale ?? endpoint?.summary,
-      parameters: endpoint?.parameters,
-      target: { baseUrl: base, pathTemplate: proposal.path },
-      paramValues: values
-    },
-    endpoint,
-    context
-  );
+  const target: RequestTarget = { baseUrl: base, pathTemplate: endpoint.path };
+  return {
+    ok: true,
+    request: withSpecAuth(
+      {
+        method,
+        url: renderUrl(target, endpoint.parameters, values, extraQuery),
+        headers,
+        body: proposal.body,
+        rationale: proposal.rationale ?? endpoint.summary,
+        parameters: endpoint.parameters,
+        target,
+        paramValues: values
+      },
+      endpoint,
+      context
+    )
+  };
 }
 
 /** Validate + parse an edited draft back into a request. Never throws. */

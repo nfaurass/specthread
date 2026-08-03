@@ -26,7 +26,11 @@ const proposeRequestTool = tool({
     "Propose one concrete HTTP request for the user to review and run. This never executes — the user confirms and runs it. To propose several requests, emit multiple proposeRequest calls in the SAME reply (each preceded by a short line of text). Do not wait for one before adding the next.",
   inputSchema: z.object({
     method: z.string().describe("HTTP method, e.g. GET or POST"),
-    path: z.string().describe("The API path template from the spec, e.g. /pets/{petId}"),
+    path: z
+      .string()
+      .describe(
+        "The exact path template from the spec, e.g. /pets/{petId}. Never a full URL, origin, or base path — put values in pathParams."
+      ),
     pathParams: z.record(z.string(), z.string()).optional().describe("Values for {…} path slots"),
     query: z.record(z.string(), z.string()).optional().describe("Query string parameters"),
     headers: z.record(z.string(), z.string()).optional().describe("Extra request headers"),
@@ -126,10 +130,11 @@ export async function POST(request: Request): Promise<Response> {
           ),
           messages: toModelMessages(history, text),
           tools: { getEndpointDetails, getSchemaDetails, proposeRequest: proposeRequestTool },
-          // Multi-step only covers the silent lookup phase (getEndpointDetails
-          // has an executor). The turn ends as soon as the model emits a
-          // proposeRequest (no executor) or a text-only step, so it can't loop.
-          stopWhen: stepCountIs(10),
+          // Multi-step covers the mandatory silent lookup phase (getEndpointDetails
+          // / getSchemaDetails have executors). Headroom so several required
+          // lookups can't exhaust the budget before the model proposes; the turn
+          // still ends the moment it emits a proposeRequest or a text-only step.
+          stopWhen: stepCountIs(16),
           temperature: config.temperature,
           maxOutputTokens: config.maxTokens
         });
@@ -148,15 +153,16 @@ export async function POST(request: Request): Promise<Response> {
               const input = part.input as { name: string };
               emit({ type: "reasoning", lookup: `#${input.name}` });
             } else if (part.toolName === "proposeRequest") {
-              emit({
-                type: "request",
-                request: buildRequestFromProposal(
-                  part.input as RequestProposal,
-                  endpoints,
-                  context
-                ),
-                toolCallId: part.toolCallId
-              });
+              const built = buildRequestFromProposal(
+                part.input as RequestProposal,
+                endpoints,
+                context
+              );
+              if (built.ok) {
+                emit({ type: "request", request: built.request, toolCallId: part.toolCallId });
+              } else {
+                emit({ type: "error", message: built.error });
+              }
             }
           } else if (part.type === "error") {
             emit({
