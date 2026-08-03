@@ -99,6 +99,33 @@ export function buildAuthOptions(
   return options;
 }
 
+/**
+ * Refresh already-built auth options against the current credentials, keeping each
+ * option's schemes and label (and thus its index, so a saved `authChoice` stays
+ * valid) but recomputing the materialized headers/query/cookies + `satisfied`. Used
+ * to make a proposed request pick up a key the user just entered or changed.
+ */
+export function rematerializeAuthOptions(
+  options: RequestAuthOption[],
+  schemes: SecurityScheme[],
+  credentials: Credentials
+): RequestAuthOption[] {
+  const byKey = new Map(schemes.map((s) => [s.key, s]));
+  return options.map((option) => {
+    const into: Additions = { headers: {}, query: {}, cookies: {} };
+    let satisfied = true;
+    for (const key of option.schemes) {
+      const scheme = byKey.get(key);
+      if (!scheme) {
+        satisfied = false;
+        continue;
+      }
+      satisfied = materialize(scheme, credentials[key], into) && satisfied;
+    }
+    return { schemes: option.schemes, label: option.label, satisfied, ...into };
+  });
+}
+
 /** Prefer the first fully-credentialed alternative; otherwise fall back to the first. */
 export function initialAuthChoice(options: RequestAuthOption[]): number {
   const ready = options.findIndex((o) => o.satisfied);

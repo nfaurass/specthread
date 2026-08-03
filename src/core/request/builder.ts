@@ -1,7 +1,12 @@
 import type { Endpoint, HttpMethod, ProposedRequest, RequestTarget } from "@/lib/types";
 import type { RequestContext } from "../context";
-import { applyAuthChoice, buildAuthOptions, initialAuthChoice } from "./auth";
-import { cookieHeader, initialParamValues, paramKey, renderUrl } from "./params";
+import {
+  applyAuthChoice,
+  buildAuthOptions,
+  initialAuthChoice,
+  rematerializeAuthOptions
+} from "./auth";
+import { applyParamValues, cookieHeader, initialParamValues, paramKey, renderUrl } from "./params";
 
 /** Used when no base URL is configured, so a proposed request stays concrete. */
 const FALLBACK_BASE_URL = "https://api.example.com";
@@ -270,6 +275,59 @@ export function buildRequestFromProposal(
       context
     )
   };
+}
+
+/** The effective, comparable state of a request — used to skip no-op rebases. */
+function requestSignature(request: ProposedRequest): string {
+  return JSON.stringify([
+    request.url,
+    request.headers,
+    request.target?.baseUrl ?? null,
+    request.authOptions?.map((o) => [o.satisfied, o.headers, o.query, o.cookies]) ?? null
+  ]);
+}
+
+/**
+ * Re-ground an already-proposed request in the *current* target context so a card
+ * stays live after the user changes the base URL or their credentials — without
+ * losing their edits. Path/query values, the chosen auth alternative, the body,
+ * and any manual header/URL edits are preserved; only the base URL and the auth
+ * materialization are refreshed. Returns the SAME object when nothing changed, so
+ * callers can cheaply detect a real update.
+ */
+export function rebaseRequest(request: ProposedRequest, context: RequestContext): ProposedRequest {
+  // Refresh spec-declared auth against the latest credentials (keeps option order).
+  const authOptions = request.authOptions?.length
+    ? rematerializeAuthOptions(request.authOptions, context.securitySchemes, context.credentials)
+    : request.authOptions;
+
+  // Re-point the structured target at the configured base. A raw-URL edit dropped
+  // the target, so that URL is left as the user set it.
+  const target: RequestTarget | undefined = request.target
+    ? {
+        ...request.target,
+        baseUrl: (context.baseUrl.trim() || FALLBACK_BASE_URL).replace(/\/+$/, "")
+      }
+    : request.target;
+
+  // Keep every existing header; only refresh the manual auth-header fallback so an
+  // updated key applies. Spec auth (below) still takes precedence over it.
+  const headers = { ...request.headers };
+  if (context.auth && context.auth.value.trim().length > 0) {
+    headers[context.auth.name.trim() || "Authorization"] = context.auth.value;
+  }
+
+  let next: ProposedRequest = { ...request, target, headers, authOptions };
+  // Rebuild the URL (new base + current param values) and fold in auth query/cookies.
+  next = applyParamValues(
+    next,
+    request.paramValues ?? initialParamValues(request.parameters ?? [])
+  );
+  // Reapply the chosen alternative so auth headers reflect the refreshed credentials.
+  if (authOptions?.length) next = applyAuthChoice(next, request.authChoice ?? 0);
+
+  // Nothing effectively changed → hand back the original reference.
+  return requestSignature(next) === requestSignature(request) ? request : next;
 }
 
 /** Validate + parse an edited draft back into a request. Never throws. */

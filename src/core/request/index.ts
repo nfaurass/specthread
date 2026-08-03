@@ -6,6 +6,7 @@ export {
   parseDraft,
   type RequestDraft,
   type RequestProposal,
+  rebaseRequest,
   toCurl
 } from "./builder";
 export {

@@ -4,7 +4,8 @@ import {
   chatEngine,
   type ExecutionPolicy,
   executor,
-  type RequestContext
+  type RequestContext,
+  rebaseRequest
 } from "@/core";
 import { prepareMessage } from "@/lib/references";
 import type {
@@ -91,6 +92,38 @@ export function useChat({
   useEffect(() => {
     policyRef.current = executionPolicy;
   }, [executionPolicy]);
+  // Latest target context, read by `confirm` when it re-grounds before a re-run.
+  const contextRef = useRef(requestContext);
+  contextRef.current = requestContext;
+
+  // Keep un-run proposals live: when the target API changes (base URL or
+  // credentials), re-ground each request card so its URL and auth reflect the new
+  // config — preserving the user's param/auth/body edits. A request that has
+  // already run is FROZEN (skipped here) so its request↔result pairing stays
+  // truthful and stable for the LLM to reason over; it only refreshes when the
+  // user explicitly re-executes it. `rebaseRequest` returns the same reference
+  // when nothing changed, so an unrelated settings tweak causes no update or loop.
+  useEffect(() => {
+    setMessages((prev) => {
+      let anyChanged = false;
+      const next = prev.map((message) => {
+        const parts = message.parts;
+        if (!parts?.some((p) => p.type === "request")) return message;
+        let changed = false;
+        const nextParts = parts.map((part) => {
+          if (part.type !== "request" || part.result !== undefined) return part;
+          const rebased = rebaseRequest(part.request, requestContext);
+          if (rebased === part.request) return part;
+          changed = true;
+          return { ...part, request: rebased };
+        });
+        if (!changed) return message;
+        anyChanged = true;
+        return { ...message, parts: nextParts };
+      });
+      return anyChanged ? next : prev;
+    });
+  }, [requestContext]);
 
   const send = useCallback(async () => {
     if (streaming || !chatConfig) return;
@@ -173,16 +206,23 @@ export function useChat({
   }, [composerValue, streaming, endpoints, schemas, requestContext, chatConfig]);
 
   // Runs (or re-runs) a proposed request part. Re-running overwrites the previous
-  // result; only one request runs at a time across the whole conversation.
+  // result; only one request runs at a time across the whole conversation. Just
+  // before firing, the request is re-grounded against the current target config —
+  // so a frozen (already-run) card picks up a new base URL / credentials exactly
+  // when the user chooses to re-execute it, and the request stored with the result
+  // is the one that actually ran.
   const confirm = useCallback(async (messageId: string, partId: string) => {
     if (runningRef.current) return;
     const message = messagesRef.current.find((m) => m.id === messageId);
     const part = message?.parts?.find((p) => p.type === "request" && p.id === partId);
     if (!part || part.type !== "request") return;
 
+    const request = rebaseRequest(part.request, contextRef.current);
     setRunningRequestId(partId);
-    const result = await executor.execute(part.request, policyRef.current);
-    setMessages((prev) => withRequestPart(prev, messageId, partId, (p) => ({ ...p, result })));
+    const result = await executor.execute(request, policyRef.current);
+    setMessages((prev) =>
+      withRequestPart(prev, messageId, partId, (p) => ({ ...p, request, result }))
+    );
     setRunningRequestId(null);
   }, []);
 
