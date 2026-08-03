@@ -14,7 +14,7 @@ export const barIconButtonClass =
 
 /** Filled primary bar button (Load). */
 export const barPrimaryClass =
-  "inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-stone-900 px-4 text-xs font-medium text-white transition-colors hover:bg-stone-700 disabled:opacity-50 disabled:hover:bg-stone-900";
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md bg-stone-900 px-4 text-xs font-medium text-white transition-colors hover:bg-stone-700 disabled:opacity-50 disabled:hover:bg-stone-900";
 
 /** The spec-bar text input / textarea shell — same 32px min height. */
 export const barInputClass =

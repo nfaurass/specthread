@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, SquarePen } from "lucide-react";
+import { Loader2, RefreshCcw, SquarePen } from "lucide-react";
 import { useState } from "react";
 import {
   barButtonClass,
@@ -150,8 +150,9 @@ export function SpecLoader({
           />
         )}
 
-        <button type="button" onClick={onLoad} disabled={loading} className={barPrimaryClass}>
-          {loading ? "Loading…" : "Load"}
+        <button type="button" onClick={onLoad} className={barPrimaryClass}>
+          <RefreshCcw size={14} />
+          Load
         </button>
       </div>
       {error && (

@@ -16,7 +16,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Specthread",
+  title: "specthread",
   description: "Turn any OpenAPI spec into a conversation you can actually run."
 };
 

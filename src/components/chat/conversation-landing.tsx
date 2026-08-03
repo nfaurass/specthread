@@ -55,7 +55,7 @@ export function ConversationLanding({
     .sort((a, b) => b.items[0].updatedAt - a.items[0].updatedAt);
 
   return (
-    <div className="mx-auto w-full max-w-2xl py-10">
+    <div className="mx-auto w-full max-w-5xl py-10">
       <h2 className="text-sm font-semibold text-stone-800">Pick up where you left off</h2>
       <p className="mt-0.5 text-xs leading-relaxed text-stone-600">
         Your saved conversations, grouped by API. Open one to reload its spec and continue, start a
