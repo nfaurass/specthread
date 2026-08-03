@@ -10,9 +10,9 @@
 
 [Try it live](https://specthread.vercel.app/) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Contributing](#contributing)
 
-</div>
+![specthread turning an OpenAPI spec into a runnable conversation](docs/preview.png)
 
----
+</div>
 
 specthread loads an OpenAPI spec and lets you talk to it. You ask what you want to do in
 plain words, it writes the real HTTP request, and you run it right there. You bring your own
