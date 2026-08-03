@@ -27,6 +27,19 @@ export type ComposerSegment =
   | { type: "endpoint"; method: string; path: string; raw: string }
   | { type: "schema"; name: string; raw: string };
 
+/** A reference the user clicked inside a message, to be focused in the sidebar. */
+export type ReferenceClick =
+  | { kind: "endpoint"; method: string; path: string }
+  | { kind: "schema"; name: string };
+
+/** Recognize an inline-code string as an endpoint or schema reference, or null. */
+export function parseReference(text: string): ReferenceClick | null {
+  const endpoint = text.match(/^([A-Z]+)\s(\/\S*)$/);
+  if (endpoint) return { kind: "endpoint", method: endpoint[1], path: endpoint[2] };
+  if (/^#[A-Za-z0-9_.-]+$/.test(text)) return { kind: "schema", name: text.slice(1) };
+  return null;
+}
+
 /** Split composer text into ordered text / reference segments. */
 export function parseComposer(value: string): ComposerSegment[] {
   const segments: ComposerSegment[] = [];

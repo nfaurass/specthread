@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ComposerHandle } from "@/components/chat/chat-composer";
 import { ChatPane } from "@/components/chat/chat-pane";
-import { EndpointList } from "@/components/endpoints/endpoint-list";
+import { EndpointList, type SidebarFocus } from "@/components/endpoints/endpoint-list";
 import { Header } from "@/components/layout/header";
 import { SpecLoader } from "@/components/spec/spec-loader";
 import {
@@ -14,12 +14,18 @@ import {
 import { useChat } from "@/lib/hooks/use-chat";
 import { useSpec } from "@/lib/hooks/use-spec";
 import { computeConversationMetrics } from "@/lib/metrics";
+import type { ReferenceClick } from "@/lib/references";
 import { useSettings } from "@/lib/settings/context";
 import type { Endpoint, SchemaInfo } from "@/lib/types";
 
 export function Workbench() {
   const { settings } = useSettings();
   const spec = useSpec();
+  // Read the latest spec inside the stable reference handler without re-creating it.
+  const specRef = useRef(spec);
+  specRef.current = spec;
+  const [sidebarFocus, setSidebarFocus] = useState<SidebarFocus | null>(null);
+  const focusNonce = useRef(0);
 
   const requestContext = useMemo(
     () => requestContextFromSettings(settings, spec.baseUrl, spec.meta?.securitySchemes ?? []),
@@ -61,6 +67,26 @@ export function Workbench() {
     composerRef.current?.insertSchemaReference(schema);
   }, []);
 
+  // A reference chip in a message was clicked: reveal that endpoint/schema in the
+  // sidebar (switch tab, expand its group, scroll + flash it). Stable across
+  // renders — it reads the current spec via a ref — so message memoization holds.
+  const handleReference = useCallback((ref: ReferenceClick) => {
+    const s = specRef.current;
+    if (ref.kind === "endpoint") {
+      const endpoint = s.endpoints.find((e) => e.method === ref.method && e.path === ref.path);
+      if (!endpoint) return;
+      s.setSelectedId(endpoint.id);
+      if (s.collapsedTags.includes(endpoint.tag)) s.toggleTag(endpoint.tag);
+      focusNonce.current += 1;
+      setSidebarFocus({ kind: "endpoint", key: endpoint.id, nonce: focusNonce.current });
+    } else {
+      const schema = (s.meta?.schemas ?? []).find((sc) => sc.name === ref.name);
+      if (!schema) return;
+      focusNonce.current += 1;
+      setSidebarFocus({ kind: "schema", key: schema.name, nonce: focusNonce.current });
+    }
+  }, []);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
       <Header />
@@ -88,6 +114,7 @@ export function Workbench() {
             onSelect={handleSelectEndpoint}
             onSelectSchema={handleSelectSchema}
             onToggleTag={spec.toggleTag}
+            focus={sidebarFocus}
           />
         </aside>
 
@@ -105,6 +132,7 @@ export function Workbench() {
           onSend={() => void chat.send()}
           onConfirm={chat.confirm}
           onEditRequest={chat.editRequest}
+          onReference={handleReference}
         />
       </div>
     </div>

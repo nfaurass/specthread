@@ -1,5 +1,6 @@
 import { ChevronRight, TriangleAlert } from "lucide-react";
 import { memo } from "react";
+import type { ReferenceClick } from "@/lib/references";
 import type { ChatError, ChatMessage, ProposedRequest } from "@/lib/types";
 import { Markdown } from "./markdown";
 import { RequestCard } from "./request-card";
@@ -9,23 +10,26 @@ interface ChatMessageViewProps {
   runningRequestId: string | null;
   onConfirm: (messageId: string, partId: string) => void;
   onEditRequest: (messageId: string, partId: string, request: ProposedRequest) => void;
+  /** Focus a clicked endpoint/schema reference in the sidebar. */
+  onReference: (ref: ReferenceClick) => void;
 }
 
 /**
  * Memoized so a streaming reply only re-renders its own bubble, not every prior
- * message. Relies on a stable `onConfirm` / `onEditRequest` (see `useChat`).
+ * message. Relies on a stable `onConfirm` / `onEditRequest` / `onReference`.
  */
 export const ChatMessageView = memo(function ChatMessageView({
   message,
   runningRequestId,
   onConfirm,
-  onEditRequest
+  onEditRequest,
+  onReference
 }: ChatMessageViewProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
         <div className="max-w-3/4 break-words rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm leading-relaxed text-stone-800 shadow-sm">
-          <Markdown text={message.text} />
+          <Markdown text={message.text} onReference={onReference} />
         </div>
       </div>
     );
@@ -35,7 +39,7 @@ export const ChatMessageView = memo(function ChatMessageView({
   const streaming = message.streaming === true;
   const lastPart = parts.at(-1);
   // Streaming text is its own progress signal, so no cursor there. We only show a
-  // loader while waiting for content: before anything arrives (and no Thinking
+  // loader while waiting for content: before anything arrives (and no Lookups
   // panel is standing in) or in the gap after a request card.
   const showLoader =
     streaming && ((parts.length === 0 && !message.reasoning) || lastPart?.type === "request");
@@ -49,7 +53,7 @@ export const ChatMessageView = memo(function ChatMessageView({
       {parts.map((part) =>
         part.type === "text" ? (
           <div key={part.id} className="min-w-0 text-sm leading-relaxed text-stone-800">
-            <Markdown text={part.text} />
+            <Markdown text={part.text} onReference={onReference} />
           </div>
         ) : (
           <RequestCard
@@ -131,14 +135,14 @@ function TypingDots() {
   );
 }
 
-/** Collapsed panel for the model's behind-the-scenes narration + schema lookups. */
+/** Collapsed panel listing the spec/response lookups the model ran for this turn. */
 function ReasoningPanel({ text, active }: { text: string; active: boolean }) {
   return (
     <details className="group rounded-lg border border-line bg-sidebar text-xs">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-1.5 font-medium text-stone-500 hover:text-stone-700 [&::-webkit-details-marker]:hidden">
         <ChevronRight size={13} className="shrink-0 transition-transform group-open:rotate-90" />
         <span className={active ? "animate-pulse" : ""}>
-          {active ? "Thinking…" : "Thought process"}
+          {active ? "Looking things up…" : "Lookups"}
         </span>
       </summary>
       <div className="border-t border-line px-3 py-2 text-stone-600">

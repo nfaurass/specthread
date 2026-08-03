@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Search } from "lucide-react";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CodeBlock } from "@/components/ui/code-block";
 import { filterAndGroupEndpoints } from "@/lib/endpoint";
 import { useSettings } from "@/lib/settings/context";
@@ -15,6 +15,14 @@ import {
 import { EndpointItem } from "./endpoint-item";
 import { MethodChip, SchemaChip } from "./method-chip";
 
+/** A request to reveal a specific endpoint/schema row; `nonce` re-triggers repeats. */
+export interface SidebarFocus {
+  kind: "endpoint" | "schema";
+  /** The row's focus key: an endpoint id, or a schema name. */
+  key: string;
+  nonce: number;
+}
+
 interface EndpointListProps {
   endpoints: Endpoint[];
   tags: TagInfo[];
@@ -24,6 +32,8 @@ interface EndpointListProps {
   onSelect: (endpoint: Endpoint) => void;
   onSelectSchema: (schema: SchemaInfo) => void;
   onToggleTag: (tag: string) => void;
+  /** When set, switch to the right tab and scroll/flash the referenced row. */
+  focus?: SidebarFocus | null;
 }
 
 type Tab = "endpoints" | "schemas";
@@ -40,11 +50,15 @@ export const EndpointList = memo(function EndpointList({
   collapsedTags,
   onSelect,
   onSelectSchema,
-  onToggleTag
+  onToggleTag,
+  focus
 }: EndpointListProps) {
   const { settings } = useSettings();
   const [tab, setTab] = useState<Tab>("endpoints");
   const [filter, setFilter] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  // The row key currently flashing after a reference click (cleared on a timer).
+  const [flashKey, setFlashKey] = useState<string | null>(null);
   // Empty = no method filter (show all).
   const [activeMethods, setActiveMethods] = useState<HttpMethod[]>([]);
 
@@ -82,6 +96,30 @@ export const EndpointList = memo(function EndpointList({
     return map;
   }, [endpoints, showSchemaUsage]);
 
+  // Reveal a clicked reference: switch to its tab, then scroll it into view and
+  // flash it. Polls a few frames so a just-switched tab / expanded group has time
+  // to mount the row before we look for it.
+  useEffect(() => {
+    if (!focus) return;
+    setTab(focus.kind === "schema" ? "schemas" : "endpoints");
+    setFlashKey(focus.key);
+    let frame = 0;
+    let raf = 0;
+    const reveal = () => {
+      const el = rootRef.current?.querySelector<HTMLElement>(
+        `[data-focus-key="${CSS.escape(focus.key)}"]`
+      );
+      if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      else if (frame++ < 8) raf = requestAnimationFrame(reveal);
+    };
+    raf = requestAnimationFrame(reveal);
+    const clear = setTimeout(() => setFlashKey(null), 1800);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(clear);
+    };
+  }, [focus]);
+
   function toggleMethod(method: HttpMethod) {
     setActiveMethods((prev) =>
       prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method]
@@ -103,7 +141,7 @@ export const EndpointList = memo(function EndpointList({
   const active = hasSchemas ? tab : "endpoints";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col">
       {hasSchemas && (
         <div className="flex items-center gap-1 border-b border-line/70 px-3 pt-2">
           <TabButton
@@ -126,6 +164,7 @@ export const EndpointList = memo(function EndpointList({
           schemas={schemas}
           onSelect={onSelectSchema}
           usage={showSchemaUsage ? schemaUsage : undefined}
+          flashKey={flashKey}
         />
       ) : (
         <>
@@ -222,6 +261,7 @@ export const EndpointList = memo(function EndpointList({
                               key={endpoint.id}
                               endpoint={endpoint}
                               selected={endpoint.id === selectedId}
+                              flash={flashKey === endpoint.id}
                               onSelect={onSelect}
                               showSchemaUsage={showSchemaUsage}
                               schemaByName={schemaByName}
@@ -243,6 +283,7 @@ export const EndpointList = memo(function EndpointList({
                       key={endpoint.id}
                       endpoint={endpoint}
                       selected={endpoint.id === selectedId}
+                      flash={flashKey === endpoint.id}
                       onSelect={onSelect}
                       showSchemaUsage={showSchemaUsage}
                       schemaByName={schemaByName}
@@ -292,12 +333,15 @@ function TabButton({
 function SchemasView({
   schemas,
   onSelect,
-  usage
+  usage,
+  flashKey
 }: {
   schemas: SchemaInfo[];
   onSelect: (schema: SchemaInfo) => void;
   /** Reverse map of schema name → endpoints using it; undefined = feature off. */
   usage?: Map<string, string[]>;
+  /** The schema name currently flashing after a reference click, if any. */
+  flashKey?: string | null;
 }) {
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => {
@@ -340,6 +384,7 @@ function SchemasView({
                 schema={schema}
                 onSelect={onSelect}
                 usedBy={usage?.get(schema.name) ?? (usage ? [] : undefined)}
+                flash={flashKey === schema.name}
               />
             ))}
           </div>
@@ -356,17 +401,24 @@ function SchemasView({
 function SchemaItem({
   schema,
   onSelect,
-  usedBy
+  usedBy,
+  flash
 }: {
   schema: SchemaInfo;
   onSelect: (schema: SchemaInfo) => void;
   /** Endpoints referencing this schema; undefined = usage feature off. */
   usedBy?: string[];
+  /** Briefly highlight this row after a reference click. */
+  flash?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col">
-      <div className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-surface">
+    <div className="flex flex-col" data-focus-key={schema.name}>
+      <div
+        className={`group flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors ${
+          flash ? "bg-accent-soft ring-2 ring-accent/60" : "hover:bg-surface"
+        }`}
+      >
         <button
           type="button"
           onClick={() => onSelect(schema)}

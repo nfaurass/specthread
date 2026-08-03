@@ -6,6 +6,8 @@ interface EndpointItemProps {
   endpoint: Endpoint;
   selected: boolean;
   onSelect: (endpoint: Endpoint) => void;
+  /** Briefly highlight this row after a reference click. */
+  flash?: boolean;
   /** When set, show chips for the named schemas this endpoint uses. */
   showSchemaUsage?: boolean;
   /** Resolves a schema name to its info, for the usage chips (stable ref). */
@@ -18,6 +20,7 @@ export const EndpointItem = memo(function EndpointItem({
   endpoint,
   selected,
   onSelect,
+  flash,
   showSchemaUsage,
   schemaByName,
   onSelectSchema
@@ -34,13 +37,17 @@ export const EndpointItem = memo(function EndpointItem({
       : [];
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col" data-focus-key={endpoint.id}>
       <button
         type="button"
         onClick={() => onSelect(endpoint)}
         title={title}
         className={`group flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors ${
-          selected ? "bg-accent-soft ring-1 ring-accent/15" : "hover:bg-surface"
+          flash
+            ? "bg-accent-soft ring-2 ring-accent/60"
+            : selected
+              ? "bg-accent-soft ring-1 ring-accent/15"
+              : "hover:bg-surface"
         }`}
       >
         <MethodChip method={endpoint.method} className="h-5 min-w-16" />

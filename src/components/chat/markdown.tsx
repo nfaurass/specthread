@@ -1,28 +1,65 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { methodPillClass, SCHEMA_PILL_CLASS } from "@/components/endpoints/method-chip";
+import { parseReference, type ReferenceClick } from "@/lib/references";
 
-/** Inline code reading as `METHOD /path` or `#Schema` is colored like a reference chip. */
-function InlineCode({ children }: { children?: ReactNode }) {
+/**
+ * Inline code reading as `METHOD /path` or `#Schema` is colored like a reference
+ * chip — and, when a handler is provided, becomes a button that focuses the item
+ * in the sidebar so the user can inspect it.
+ */
+function InlineCode({
+  children,
+  onReference
+}: {
+  children?: ReactNode;
+  onReference?: (ref: ReferenceClick) => void;
+}) {
   const text = String(children);
-  const method = text.match(/^([A-Z]+)\s\/\S*$/)?.[1];
-  const isSchema = /^#[A-Za-z0-9_.-]+$/.test(text);
-  const tone = method
-    ? methodPillClass(method)
-    : isSchema
-      ? SCHEMA_PILL_CLASS
-      : "bg-surface-sunken text-stone-700";
-  return (
-    <code className={`whitespace-nowrap rounded px-1 py-0.5 font-mono text-[0.85em] ${tone}`}>
-      {children}
-    </code>
-  );
+  const ref = parseReference(text);
+  const tone = ref
+    ? ref.kind === "endpoint"
+      ? methodPillClass(ref.method)
+      : SCHEMA_PILL_CLASS
+    : "bg-surface-sunken text-stone-700";
+  const cls = `whitespace-nowrap rounded px-1 py-0.5 font-mono text-[0.85em] ${tone}`;
+
+  if (ref && onReference) {
+    return (
+      <button
+        type="button"
+        onClick={() => onReference(ref)}
+        title="Show in the sidebar"
+        className={`${cls} cursor-pointer align-baseline transition-opacity hover:opacity-75`}
+      >
+        {children}
+      </button>
+    );
+  }
+  return <code className={cls}>{children}</code>;
 }
 
-const COMPONENTS: Components = {
+/** Build the markdown element map, closing over the reference-click handler. */
+function buildComponents(onReference?: (ref: ReferenceClick) => void): Components {
+  return {
+    ...BASE_COMPONENTS,
+    code: ({ className, children }) => {
+      // Fenced blocks carry a `language-*` class or span multiple lines.
+      const isBlock =
+        (className?.includes("language-") ?? false) || String(children).includes("\n");
+      return isBlock ? (
+        <code className="font-mono">{children}</code>
+      ) : (
+        <InlineCode onReference={onReference}>{children}</InlineCode>
+      );
+    }
+  };
+}
+
+const BASE_COMPONENTS: Components = {
   a: ({ href, children }) => (
     <a
       href={href}
@@ -46,15 +83,6 @@ const COMPONENTS: Components = {
   blockquote: ({ children }) => (
     <blockquote className="border-l-2 border-line pl-3 text-stone-600">{children}</blockquote>
   ),
-  code: ({ className, children }) => {
-    // Fenced blocks carry a `language-*` class or span multiple lines.
-    const isBlock = (className?.includes("language-") ?? false) || String(children).includes("\n");
-    return isBlock ? (
-      <code className="font-mono">{children}</code>
-    ) : (
-      <InlineCode>{children}</InlineCode>
-    );
-  },
   pre: ({ children }) => (
     <pre className="overflow-auto rounded-lg bg-surface-sunken p-3 font-mono text-xs leading-relaxed text-stone-700">
       {children}
@@ -76,12 +104,20 @@ const COMPONENTS: Components = {
 
 /**
  * Render assistant/user markdown with app-styled elements and method-colored
- * `METHOD /path` reference chips (matching the composer + sidebar).
+ * `METHOD /path` reference chips (matching the composer + sidebar). When
+ * `onReference` is provided, those chips are clickable and focus the sidebar.
  */
-export function Markdown({ text }: { text: string }) {
+export function Markdown({
+  text,
+  onReference
+}: {
+  text: string;
+  onReference?: (ref: ReferenceClick) => void;
+}) {
+  const components = useMemo(() => buildComponents(onReference), [onReference]);
   return (
     <div className="[&>*+*]:mt-3">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {text}
       </ReactMarkdown>
     </div>

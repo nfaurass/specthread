@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, type Ref, useEffect, useRef } from "react";
+import type { ReferenceClick } from "@/lib/references";
 import { useSettings } from "@/lib/settings/context";
 import type { ChatMessage, ConversationMetrics as Metrics, ProposedRequest } from "@/lib/types";
 import { ChatComposer, type ComposerHandle } from "./chat-composer";
@@ -21,6 +22,7 @@ interface ChatPaneProps {
   onSend: () => void;
   onConfirm: (messageId: string, partId: string) => void;
   onEditRequest: (messageId: string, partId: string, request: ProposedRequest) => void;
+  onReference: (ref: ReferenceClick) => void;
 }
 
 export function ChatPane({
@@ -36,7 +38,8 @@ export function ChatPane({
   onComposerChange,
   onSend,
   onConfirm,
-  onEditRequest
+  onEditRequest,
+  onReference
 }: ChatPaneProps) {
   const { settings } = useSettings();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -77,6 +80,7 @@ export function ChatPane({
                 runningRequestId={runningRequestId}
                 onConfirm={onConfirm}
                 onEditRequest={onEditRequest}
+                onReference={onReference}
               />
             ))}
           </div>
