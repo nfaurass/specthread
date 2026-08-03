@@ -1,5 +1,6 @@
 import { stepCountIs, streamText, tool } from "ai";
 import { z } from "zod";
+import { serializeError } from "@/core/chat/errors";
 import { buildSystemPrompt, toModelMessages } from "@/core/chat/prompt";
 import { resolveModel } from "@/core/chat/providers";
 import { collectResponses, inspectResponse } from "@/core/chat/response-query";
@@ -239,41 +240,4 @@ export async function POST(request: Request): Promise<Response> {
       "Cache-Control": "no-cache, no-transform"
     }
   });
-}
-
-function safeJson(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
-
-/**
- * Pull everything useful out of an error for the UI: a short message plus a full
- * detail blob (stack, cause, and any provider-specific fields the AI SDK attaches
- * — status code, response body, request URL). Nothing is swallowed.
- */
-function serializeError(err: unknown): { message: string; detail: string } {
-  if (err instanceof Error) {
-    const detail: string[] = [err.stack ?? `${err.name}: ${err.message}`];
-    const extra = err as unknown as Record<string, unknown>;
-    for (const key of ["name", "statusCode", "status", "code", "url", "responseBody", "data"]) {
-      const value = extra[key];
-      if (value !== undefined) {
-        detail.push(`${key}: ${typeof value === "string" ? value : safeJson(value)}`);
-      }
-    }
-    if (extra.cause) {
-      const cause = extra.cause;
-      detail.push(
-        `cause: ${cause instanceof Error ? (cause.stack ?? cause.message) : safeJson(cause)}`
-      );
-    }
-    return { message: err.message || err.name || "Unknown error", detail: detail.join("\n\n") };
-  }
-  return {
-    message: typeof err === "string" ? err : "Unknown error",
-    detail: safeJson(err)
-  };
 }
