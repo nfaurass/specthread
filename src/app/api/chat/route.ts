@@ -2,6 +2,7 @@ import { stepCountIs, streamText, tool } from "ai";
 import { z } from "zod";
 import { buildSystemPrompt, toModelMessages } from "@/core/chat/prompt";
 import { resolveModel } from "@/core/chat/providers";
+import { collectResponses, inspectResponse } from "@/core/chat/response-query";
 import type { ChatConfig, RequestContext } from "@/core/context";
 import { buildRequestFromProposal, type RequestProposal } from "@/core/request";
 import type { ChatMessage, Endpoint, SchemaInfo } from "@/lib/types";
@@ -112,6 +113,35 @@ export async function POST(request: Request): Promise<Response> {
     }
   });
 
+  // On-demand response inspection: the conversation only carries a truncated
+  // preview of each run's body, so the model reads deeper via this tool (which
+  // searches / pages the full body that already rides along in the history).
+  const responses = collectResponses(history);
+  const queryResponse = tool({
+    description:
+      "Inspect the FULL body of a response the user already ran. The response summaries in the conversation are truncated, so use this to find data that isn't visible in them — a specific item in a long list, a value deep in the JSON, etc. Search within it or page through arrays.",
+    inputSchema: z.object({
+      endpoint: z
+        .string()
+        .describe("Which response to inspect, as 'METHOD /path' — the request that produced it."),
+      search: z
+        .string()
+        .optional()
+        .describe("Case-insensitive text to find (e.g. a name); returns matching entries."),
+      path: z
+        .string()
+        .optional()
+        .describe("Drill into a field first, e.g. 'data' or 'result[2].items'."),
+      offset: z.number().int().optional().describe("For array bodies: start index (default 0)."),
+      limit: z
+        .number()
+        .int()
+        .optional()
+        .describe("For array bodies: max items to return (default 25, max 100).")
+    }),
+    execute: async (args) => inspectResponse(responses, args)
+  });
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -129,7 +159,12 @@ export async function POST(request: Request): Promise<Response> {
             schemaReferences
           ),
           messages: toModelMessages(history, text),
-          tools: { getEndpointDetails, getSchemaDetails, proposeRequest: proposeRequestTool },
+          tools: {
+            getEndpointDetails,
+            getSchemaDetails,
+            queryResponse,
+            proposeRequest: proposeRequestTool
+          },
           // Multi-step covers the mandatory silent lookup phase (getEndpointDetails
           // / getSchemaDetails have executors). Headroom so several required
           // lookups can't exhaust the budget before the model proposes; the turn
@@ -152,6 +187,9 @@ export async function POST(request: Request): Promise<Response> {
             } else if (part.toolName === "getSchemaDetails") {
               const input = part.input as { name: string };
               emit({ type: "reasoning", lookup: `#${input.name}` });
+            } else if (part.toolName === "queryResponse") {
+              const input = part.input as { endpoint: string };
+              emit({ type: "reasoning", lookup: `response ${input.endpoint}` });
             } else if (part.toolName === "proposeRequest") {
               const built = buildRequestFromProposal(
                 part.input as RequestProposal,

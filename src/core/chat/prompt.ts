@@ -13,13 +13,16 @@ function describeSchema(schema: SchemaInfo): string {
   return `${head}\n  example: ${clip(JSON.stringify(schema.example), 1200)}`;
 }
 
-/** Summarize a run result for the model: text/JSON inline, media as a short note. */
+/** Summarize a run result for the model: a small preview, with a pointer to the
+ * queryResponse tool for anything the preview truncates. */
 function describeResult(result: ExecuteResult): string {
   const line = `HTTP ${result.status} ${result.statusText}`;
   if (result.media) {
     return `${line}\n[${result.media.kind} response: ${result.media.mimeType}, ${result.sizeBytes} bytes — shown to the user, not included here]`;
   }
-  return `${line}\n${clip(JSON.stringify(result.body))}`;
+  const full = JSON.stringify(result.body) ?? "null";
+  if (full.length <= 600) return `${line}\n${full}`;
+  return `${line}\n${clip(full, 600)}\n[Preview truncated — full body is ${full.length} chars. Use the queryResponse tool (search / path / offset) to read the rest; do NOT assume data is missing from this preview.]`;
 }
 
 function describeEndpoint(endpoint: Endpoint): string {
@@ -97,7 +100,8 @@ export function buildSystemPrompt(
     "- Only call the proposeRequest tool when the user clearly wants to run or try a concrete request AND you are confident which endpoint and inputs to use. If you are unsure, or the question is conceptual/explanatory, do NOT propose — explain and reference endpoints inline instead. When in doubt, ask a brief clarifying question rather than guessing a request.",
     "- When the user asks for several things (e.g. create a user, then fetch it, then delete it), answer in ONE message: write a short line introducing the first step and emit a proposeRequest for it, then the next line and its proposeRequest, and so on — all in the same reply. Emit one proposeRequest per request. Once you have proposed the requests your turn is complete; do NOT repeat a request you already proposed, and do NOT restate them afterward.",
     "- ALWAYS call getEndpointDetails(method, path) immediately before EVERY proposeRequest — every time, no exceptions, even for a trivial GET or an endpoint already described above. Build the request to match exactly what it returns; never invent, rename, or drop required fields.",
-    "- Look up endpoint and schema details SILENTLY. Do not announce it or narrate your process — never say things like 'let me fetch the schema' or 'let me prepare the requests'. Just call the tools and write the actual answer.",
+    "- Run-response previews in the conversation are TRUNCATED. To answer anything about what a request returned — especially finding a specific item in a long list or a value deep in the JSON — call queryResponse(endpoint, search/path/offset) and use its result. NEVER tell the user data is missing or the response was cut off; look it up instead.",
+    "- Look up endpoint details, schema details, and response contents SILENTLY. Do not announce it or narrate your process — never say things like 'let me fetch the schema' or 'the response got cut off'. Just call the tools and write the actual answer.",
     "- To propose an HTTP request you MUST call the proposeRequest tool. Never write a request — its method, URL, headers, body, or a line like `[Proposed request: ...]` — as text, markdown, or JSON. Only tool proposals are runnable.",
     "- In proposeRequest, `path` MUST be the exact path template from the spec (e.g. `/pets/{petId}`). NEVER include a full URL, server, origin, or base path — the configured base URL is applied for you. Put path values in pathParams, not baked into the path.",
     "- Never ask the user to type API keys, tokens, secrets, or Authorization values into the chat. If a request needs auth, tell them to set it in the Target API config (the key icon in the top bar) or in provider Settings — credentials must never appear in the conversation.",
