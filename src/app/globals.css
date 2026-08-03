@@ -4,20 +4,22 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-app-mono), ui-monospace, "SFMono-Regular", monospace;
   --color-surface: #ffffff;
-  --color-canvas: #fbfdff;
-  --color-sidebar: #f7fbff;
-  --color-surface-muted: #fbfdff;
-  --color-surface-sunken: #f3f8fc;
-  --color-line: #d9e5ef;
-  --color-accent: #0284ff;
-  --color-accent-soft: #edf6ff;
-  --color-method-get: #22c55e;
-  --color-method-post: #3b82f6;
-  --color-method-put: #f59e0b;
-  --color-method-delete: #ef4444;
-  --color-method-patch: #8b5cf6;
-  --color-method-head: #06b6d4;
-  --color-method-options: #64748b;
+  --color-canvas: #fafaf9;
+  --color-sidebar: #f7f7f5;
+  --color-surface-muted: #f5f5f4;
+  --color-surface-sunken: #eeeeec;
+  --color-line: #e7e5e4;
+  --color-accent: #0090ff;
+  --color-accent-soft: #e6f4ff;
+  --color-positive: #16a34a;
+  --color-method-get: #1d4ed8;
+  --color-method-post: #16a34a;
+  --color-method-put: #ea580c;
+  --color-method-delete: #dc2626;
+  --color-method-patch: #0d9488;
+  --color-method-head: #7c3aed;
+  --color-method-options: #0369a1;
+  --color-method-neutral: #78716c;
 }
 
 html,
@@ -46,7 +48,7 @@ button:disabled,
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c4d4e2 transparent;
+  scrollbar-color: #d6d3d1 transparent;
 }
 
 *::-webkit-scrollbar {
@@ -59,12 +61,12 @@ button:disabled,
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #c4d4e2;
+  background-color: #d6d3d1;
   border-radius: 9999px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #a7bccd;
+  background-color: #a8a29e;
 }

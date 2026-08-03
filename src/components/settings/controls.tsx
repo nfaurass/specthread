@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /** Shared class for text-like settings controls. */
 export const controlClass =
-  "rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-stone-800 outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300";
+  "rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-stone-800 outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
 
 interface SectionProps {
   title: string;

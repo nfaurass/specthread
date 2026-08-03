@@ -142,7 +142,7 @@ export const EndpointList = memo(function EndpointList({
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Search endpoints"
                 autoComplete="off"
-                className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none placeholder:text-stone-600 focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
+                className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none placeholder:text-stone-600 focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
               />
             </div>
 
@@ -322,7 +322,7 @@ function SchemasView({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search schemas"
             autoComplete="off"
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none placeholder:text-stone-600 focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
+            className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none placeholder:text-stone-600 focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
           />
         </div>
       </div>

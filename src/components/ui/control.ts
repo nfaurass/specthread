@@ -18,7 +18,7 @@ export const barPrimaryClass =
 
 /** The spec-bar text input / textarea shell — same 32px min height. */
 export const barInputClass =
-  "h-8 rounded-md border border-line bg-surface px-3 font-mono text-xs outline-none placeholder:font-sans placeholder:text-stone-600 focus:border-stone-400 focus:ring-1 focus:ring-stone-300";
+  "h-8 rounded-md border border-line bg-surface px-3 font-mono text-xs outline-none placeholder:font-sans placeholder:text-stone-600 focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
 
 /** A read-only info chip in the spec bar (metadata badges, the URL pill) — 32px tall. */
 export const barChipClass =

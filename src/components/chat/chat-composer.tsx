@@ -120,7 +120,7 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
 
   return (
     <div className="w-full">
-      <div className="rounded-2xl border border-line bg-surface px-3 py-2.5 shadow-sm focus-within:border-stone-400 focus-within:ring-1 focus-within:ring-stone-300">
+      <div className="rounded-2xl border border-line bg-surface px-3 py-2.5 shadow-sm focus-within:border-accent/60 focus-within:ring-1 focus-within:ring-accent/15">
         <div className="relative">
           <div
             ref={backdropRef}

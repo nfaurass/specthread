@@ -3,7 +3,8 @@ import type { HttpMethod } from "@/lib/types";
 /**
  * Colored monospace badge for an HTTP method. Static class strings (not built
  * from a template) so Tailwind can see every variant at build time. The common
- * seven get distinct colors; less-common (WebDAV) methods share a neutral slate.
+ * seven get distinct Swagger-style colors; less-common (WebDAV) methods share a
+ * warm-neutral tone.
  */
 const STYLES: Partial<Record<HttpMethod, string>> = {
   GET: "text-method-get border-method-get/50 bg-method-get/15",
@@ -14,7 +15,7 @@ const STYLES: Partial<Record<HttpMethod, string>> = {
   HEAD: "text-method-head border-method-head/50 bg-method-head/15",
   OPTIONS: "text-method-options border-method-options/50 bg-method-options/15"
 };
-const NEUTRAL_STYLE = "text-method-options border-method-options/50 bg-method-options/15";
+const NEUTRAL_STYLE = "text-method-neutral border-method-neutral/50 bg-method-neutral/15";
 
 /** Color + background only (no border/padding) for inline method reference pills. */
 const METHOD_TONE: Partial<Record<HttpMethod, string>> = {
@@ -29,7 +30,7 @@ const METHOD_TONE: Partial<Record<HttpMethod, string>> = {
 
 /** Shared tone for method reference pills, so every surface colors them alike. */
 export function methodPillClass(method: string): string {
-  return METHOD_TONE[method as HttpMethod] ?? "text-method-options bg-method-options/15";
+  return METHOD_TONE[method as HttpMethod] ?? "text-method-neutral bg-method-neutral/15";
 }
 
 /** Tone for schema reference pills — distinct from method colors, shared everywhere. */

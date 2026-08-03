@@ -18,7 +18,7 @@ interface ApiConfigProps {
 }
 
 const controlClass =
-  "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300";
+  "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
 
 /** Where an apiKey scheme sends its value, or how an http scheme carries its token. */
 function schemeHint(scheme: SecurityScheme): string {
@@ -79,7 +79,7 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
         >
           <KeyRound size={14} />
           Target API
-          {configured && <span className="h-1.5 w-1.5 rounded-full bg-method-get" />}
+          {configured && <span className="h-1.5 w-1.5 rounded-full bg-positive" />}
         </button>
       )}
     >
@@ -93,7 +93,7 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
                 if (e.target.value !== "custom") onBaseUrlChange(e.target.value);
               }}
               {...noAutofill}
-              className="w-full truncate rounded-md border border-line bg-surface py-1.5 pl-2 pr-8 font-mono text-xs outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
+              className="w-full truncate rounded-md border border-line bg-surface py-1.5 pl-2 pr-8 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
             >
               {servers.map((s) => (
                 <option key={s.url} value={s.url}>

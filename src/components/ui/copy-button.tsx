@@ -42,7 +42,7 @@ export function CopyButton({
       aria-label={label}
       className={`inline-flex items-center justify-center rounded-md p-1.5 text-stone-600 transition-colors hover:text-stone-700 ${chrome} ${className}`}
     >
-      {copied ? <Check size={14} className="text-method-get" /> : <Copy size={14} />}
+      {copied ? <Check size={14} className="text-positive" /> : <Copy size={14} />}
     </button>
   );
 }

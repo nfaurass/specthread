@@ -35,7 +35,7 @@ interface RequestCardProps {
 type Tab = "params" | "body" | "headers" | "curl" | "response";
 
 const editInputClass =
-  "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300";
+  "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
 
 export function RequestCard({ request, result, running, onConfirm, onEdit }: RequestCardProps) {
   const params = request.parameters ?? [];
@@ -101,7 +101,7 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
           <span
             className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold ${
               ok
-                ? "border-method-get/30 bg-method-get/15 text-method-get"
+                ? "border-positive/30 bg-positive/15 text-positive"
                 : "border-method-delete/30 bg-method-delete/15 text-method-delete"
             }`}
           >
@@ -166,7 +166,7 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
             >
               {t.label}
               {t.id === "response" && done && (
-                <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-method-get align-middle" />
+                <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-positive align-middle" />
               )}
             </button>
           );
@@ -267,7 +267,7 @@ function RequestEditor({
           onChange={(e) => setMethod(e.target.value as HttpMethod)}
           aria-label="Method"
           autoComplete="off"
-          className="shrink-0 rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
+          className="shrink-0 rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
         >
           {HTTP_METHODS.map((m) => (
             <option key={m} value={m}>
@@ -404,7 +404,7 @@ function AuthBar({
           value={choice}
           onChange={(e) => onEdit(applyAuthChoice(request, Number(e.target.value)))}
           aria-label="Authentication scheme"
-          className="rounded-md border border-line bg-surface px-1.5 py-1 font-mono text-[11px] outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-300"
+          className="rounded-md border border-line bg-surface px-1.5 py-1 font-mono text-[11px] outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
         >
           {options.map((o, i) => (
             <option key={o.label} value={i}>

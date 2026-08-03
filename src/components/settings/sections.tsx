@@ -154,7 +154,7 @@ export function ProvidersSection() {
 function ProviderCheckResult({ check }: { check: ProviderCheck }) {
   const ok = check.ok === true;
   return (
-    <div className={`px-4 pb-3 text-[11px] ${ok ? "text-method-get" : "text-method-delete"}`}>
+    <div className={`px-4 pb-3 text-[11px] ${ok ? "text-positive" : "text-method-delete"}`}>
       <div className="flex items-center gap-1.5">
         {ok ? (
           <CircleCheck size={13} className="shrink-0" />
