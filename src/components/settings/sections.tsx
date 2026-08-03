@@ -1,18 +1,27 @@
 "use client";
 
-import { Download, Plus, Trash2, Upload } from "lucide-react";
-import { useId, useRef } from "react";
+import { CircleAlert, CircleCheck, Download, Loader2, Plus, Trash2, Upload } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { noAutofill } from "@/components/ui/control";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Toggle } from "@/components/ui/toggle";
+import { verifyModel } from "@/core";
 import { estimateTokens } from "@/lib/metrics";
 import { useSettings } from "@/lib/settings/context";
 import type { HeaderPair, ModelOption, ProviderProfile } from "@/lib/settings/types";
 import { controlClass, newId, Section, SettingRow } from "./controls";
 
+interface ProviderCheck {
+  status: "testing" | "done";
+  ok?: boolean;
+  message?: string;
+  detail?: string;
+}
+
 export function ProvidersSection() {
   const { settings, patch } = useSettings();
   const { providers } = settings;
+  const [checks, setChecks] = useState<Record<string, ProviderCheck>>({});
 
   const setProviders = (next: ProviderProfile[]) => patch({ providers: next });
   const setProvider = (id: string, partial: Partial<ProviderProfile>) =>
@@ -24,54 +33,109 @@ export function ProvidersSection() {
     ]);
   const removeProvider = (id: string) => setProviders(providers.filter((p) => p.id !== id));
 
+  const setCheck = (id: string, check: ProviderCheck) =>
+    setChecks((prev) => ({ ...prev, [id]: check }));
+
+  async function testProvider(p: ProviderProfile) {
+    if (!p.apiKey.trim()) {
+      setCheck(p.id, { status: "done", ok: false, message: "Add an API key first." });
+      return;
+    }
+    // Test with the active model if it belongs to this provider, else its first model.
+    const model =
+      settings.models.find((m) => m.id === settings.activeModelId && m.provider === p.id) ??
+      settings.models.find((m) => m.provider === p.id);
+    if (!model) {
+      setCheck(p.id, {
+        status: "done",
+        ok: false,
+        message: "Add a model for this provider (in Models) before testing."
+      });
+      return;
+    }
+    setCheck(p.id, { status: "testing" });
+    const result = await verifyModel({
+      providerId: p.id,
+      apiKey: p.apiKey,
+      baseUrl: p.baseUrl,
+      modelId: model.id
+    });
+    setCheck(p.id, {
+      status: "done",
+      ok: result.ok,
+      message: result.ok ? `Works — tested ${model.label}.` : result.message,
+      detail: result.detail
+    });
+  }
+
   return (
     <Section
       title="Providers"
       description="Built-in and custom AI providers, with the API endpoint each one calls. Keys are saved to this browser's local storage — anyone with access to this device can read them."
     >
-      <div className="grid grid-cols-[9rem_1fr_1fr_2rem] items-center gap-3 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-stone-500">
+      <div className="grid grid-cols-[9rem_1fr_1fr_auto_2rem] items-center gap-3 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-stone-500">
         <span>Provider</span>
         <span>API key</span>
         <span>Endpoint</span>
         <span />
+        <span />
       </div>
-      {providers.map((p) => (
-        <div key={p.id} className="grid grid-cols-[9rem_1fr_1fr_2rem] items-center gap-3 px-4 py-3">
-          <input
-            value={p.label}
-            onChange={(e) => setProvider(p.id, { label: e.target.value })}
-            placeholder="Provider name"
-            autoComplete="off"
-            aria-label="Provider name"
-            className={`${controlClass} w-full`}
-          />
-          <input
-            type="password"
-            {...noAutofill}
-            value={p.apiKey}
-            onChange={(e) => setProvider(p.id, { apiKey: e.target.value })}
-            placeholder="sk-…"
-            aria-label={`${p.label} API key`}
-            className={`${controlClass} w-full font-mono`}
-          />
-          <input
-            value={p.baseUrl}
-            onChange={(e) => setProvider(p.id, { baseUrl: e.target.value })}
-            placeholder="https://api.provider.com"
-            autoComplete="off"
-            aria-label={`${p.label} API endpoint`}
-            className={`${controlClass} w-full font-mono`}
-          />
-          <button
-            type="button"
-            onClick={() => removeProvider(p.id)}
-            title="Remove provider"
-            className="mx-auto rounded-md p-1.5 text-stone-600 transition-colors hover:bg-surface-sunken hover:text-method-delete"
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
-      ))}
+      {providers.map((p) => {
+        const check = checks[p.id];
+        return (
+          <div key={p.id}>
+            <div className="grid grid-cols-[9rem_1fr_1fr_auto_2rem] items-center gap-3 px-4 py-3">
+              <input
+                value={p.label}
+                onChange={(e) => setProvider(p.id, { label: e.target.value })}
+                placeholder="Provider name"
+                autoComplete="off"
+                aria-label="Provider name"
+                className={`${controlClass} w-full`}
+              />
+              <input
+                type="password"
+                {...noAutofill}
+                value={p.apiKey}
+                onChange={(e) => setProvider(p.id, { apiKey: e.target.value })}
+                placeholder="sk-…"
+                aria-label={`${p.label} API key`}
+                className={`${controlClass} w-full font-mono`}
+              />
+              <input
+                value={p.baseUrl}
+                onChange={(e) => setProvider(p.id, { baseUrl: e.target.value })}
+                placeholder="https://api.provider.com"
+                autoComplete="off"
+                aria-label={`${p.label} API endpoint`}
+                className={`${controlClass} w-full font-mono`}
+              />
+              <button
+                type="button"
+                onClick={() => testProvider(p)}
+                disabled={check?.status === "testing"}
+                title="Send a one-token request to check the key + model"
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken disabled:opacity-60"
+              >
+                {check?.status === "testing" ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  "Test"
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => removeProvider(p.id)}
+                title="Remove provider"
+                className="mx-auto rounded-md p-1.5 text-stone-600 transition-colors hover:bg-surface-sunken hover:text-method-delete"
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+            {check?.status === "done" && <ProviderCheckResult check={check} />}
+          </div>
+        );
+      })}
       <div className="px-4 py-3">
         <button
           type="button"
@@ -83,6 +147,33 @@ export function ProvidersSection() {
         </button>
       </div>
     </Section>
+  );
+}
+
+/** The result line under a provider row after a connectivity Test. */
+function ProviderCheckResult({ check }: { check: ProviderCheck }) {
+  const ok = check.ok === true;
+  return (
+    <div className={`px-4 pb-3 text-[11px] ${ok ? "text-method-get" : "text-method-delete"}`}>
+      <div className="flex items-center gap-1.5">
+        {ok ? (
+          <CircleCheck size={13} className="shrink-0" />
+        ) : (
+          <CircleAlert size={13} className="shrink-0" />
+        )}
+        <span className="break-words">{check.message}</span>
+      </div>
+      {check.detail && (
+        <details className="mt-1">
+          <summary className="cursor-pointer select-none text-stone-500 underline decoration-dotted underline-offset-2 hover:text-stone-700 [&::-webkit-details-marker]:hidden">
+            Details
+          </summary>
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-surface-sunken p-2 font-mono text-[10px] leading-relaxed text-stone-600">
+            {check.detail}
+          </pre>
+        </details>
+      )}
+    </div>
   );
 }
 
