@@ -6,6 +6,7 @@ import type {
   ProposedRequest,
   SchemaInfo
 } from "@/lib/types";
+import { responseHandle, responseLabel } from "./response-query";
 
 /** Full detail for a referenced schema: name, description, and an example shape. */
 function describeSchema(schema: SchemaInfo): string {
@@ -13,16 +14,16 @@ function describeSchema(schema: SchemaInfo): string {
   return `${head}\n  example: ${clip(JSON.stringify(schema.example), 1200)}`;
 }
 
-/** Summarize a run result for the model: a small preview, with a pointer to the
- * queryResponse tool for anything the preview truncates. */
-function describeResult(result: ExecuteResult): string {
-  const line = `HTTP ${result.status} ${result.statusText}`;
+/** Summarize a run result for the model: a stable handle to pin this exact run,
+ * a small preview, and a pointer to queryResponse for anything the preview cuts. */
+function describeResult(result: ExecuteResult, handle: string, label: string): string {
+  const line = `[#${handle} · ${label}] HTTP ${result.status} ${result.statusText}`;
   if (result.media) {
     return `${line}\n[${result.media.kind} response: ${result.media.mimeType}, ${result.sizeBytes} bytes — shown to the user, not included here]`;
   }
   const full = JSON.stringify(result.body) ?? "null";
   if (full.length <= 600) return `${line}\n${full}`;
-  return `${line}\n${clip(full, 600)}\n[Preview truncated — full body is ${full.length} chars. Use the queryResponse tool (search / path / offset) to read the rest; do NOT assume data is missing from this preview.]`;
+  return `${line}\n${clip(full, 600)}\n[Preview truncated — full body is ${full.length} chars. Inspect this run with queryResponse(endpoint: "${handle}", search / path / offset) to read the rest; do NOT assume data is missing from this preview.]`;
 }
 
 function describeEndpoint(endpoint: Endpoint): string {
@@ -101,6 +102,8 @@ export function buildSystemPrompt(
     "- When the user asks for several things (e.g. create a user, then fetch it, then delete it), answer in ONE message: write a short line introducing the first step and emit a proposeRequest for it, then the next line and its proposeRequest, and so on — all in the same reply. Emit one proposeRequest per request. Once you have proposed the requests your turn is complete; do NOT repeat a request you already proposed, and do NOT restate them afterward.",
     "- ALWAYS call getEndpointDetails(method, path) immediately before EVERY proposeRequest — every time, no exceptions, even for a trivial GET or an endpoint already described above. Build the request to match exactly what it returns; never invent, rename, or drop required fields.",
     "- Run-response previews in the conversation are TRUNCATED. To answer anything about what a request returned — especially finding a specific item in a long list or a value deep in the JSON — call queryResponse(endpoint, search/path/offset) and use its result. NEVER tell the user data is missing or the response was cut off; look it up instead.",
+    '- Each run\'s result is tagged with a short id like `#r7` next to it. To inspect a specific response, pass that id as `endpoint` (e.g. queryResponse(endpoint: "r7", …)) — it pins that exact run, which matters when two requests look almost identical. A plain `METHOD /path` also works and resolves to the latest SUCCESSFUL run of that request, so if a request was retried you get the good result, not the old failed one. Do ONE lookup with the right id rather than guessing several times.',
+    "- You get exactly ONE chance to propose a request per turn, then the user runs it — you do NOT run it yourself and you cannot retry within the turn. So NEVER narrate a retry: no 'retrying…', 'let me try again', or 'that value needs to be a string'. If an input needs correcting, just emit the single corrected proposeRequest, silently. Numbers and booleans are fine as query/path/header values — they're coerced for you.",
     "- Look up endpoint details, schema details, and response contents SILENTLY. Do not announce it or narrate your process — never say things like 'let me fetch the schema' or 'the response got cut off'. Just call the tools and write the actual answer.",
     "- To propose an HTTP request you MUST call the proposeRequest tool. Never write a request — its method, URL, headers, body, or a line like `[Proposed request: ...]` — as text, markdown, or JSON. Only tool proposals are runnable.",
     "- In proposeRequest, `path` MUST be the exact path template from the spec (e.g. `/pets/{petId}`). NEVER include a full URL, server, origin, or base path — the configured base URL is applied for you. Put path values in pathParams, not baked into the path.",
@@ -136,14 +139,55 @@ type ToolContent = {
   output: { type: "text"; value: string };
 };
 
+/** Identity of an actually-fired request: same method + URL + body = same call. */
+function runSignature(request: ProposedRequest): string {
+  return `${request.method} ${request.url} ${JSON.stringify(request.body ?? null)}`;
+}
+
+/**
+ * Part ids whose run has been superseded by a later run of the IDENTICAL request
+ * (same method + URL + body). When the model re-proposes a request that already
+ * ran, the older run's body preview would be replayed into context on every turn
+ * for nothing — the model should reason over the winning run (latest 2xx, else
+ * latest). We drop the losers from history entirely so they cost zero tokens; the
+ * winner still carries the data, and every run stays reachable on demand via the
+ * queryResponse index (which never touches context until the model calls it).
+ */
+function supersededPartIds(history: ChatMessage[]): Set<string> {
+  const groups = new Map<string, { id: string; ok: boolean }[]>();
+  for (const m of history) {
+    if (m.role !== "assistant") continue;
+    for (const part of m.parts ?? []) {
+      // Only fired, non-media runs collapse; media replays a short line already.
+      if (part.type !== "request" || !part.result || part.result.media) continue;
+      const sig = runSignature(part.request);
+      const list = groups.get(sig) ?? [];
+      list.push({ id: part.id, ok: part.result.status >= 200 && part.result.status < 300 });
+      groups.set(sig, list);
+    }
+  }
+
+  const superseded = new Set<string>();
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    // Winner = the latest 2xx run, or the latest run overall when none succeeded.
+    let winner = list[list.length - 1];
+    for (const item of list) if (item.ok) winner = item;
+    for (const item of list) if (item.id !== winner.id) superseded.add(item.id);
+  }
+  return superseded;
+}
+
 /**
  * Serialize the prior conversation + current message into model messages. Each
  * assistant turn's ordered parts become interleaved text and real proposeRequest
  * tool-call blocks, with the matching tool-results in a following tool message —
  * so the model sees a coherent loop and never learns to write proposals as prose.
+ * Superseded duplicate runs are omitted so retries don't re-spend context tokens.
  */
 export function toModelMessages(history: ChatMessage[], current: string): ModelMessage[] {
   const messages: ModelMessage[] = [];
+  const superseded = supersededPartIds(history);
 
   for (const m of history) {
     if (m.role === "user") {
@@ -159,6 +203,9 @@ export function toModelMessages(history: ChatMessage[], current: string): ModelM
         continue;
       }
       if (!part.toolCallId) continue;
+      // Drop a superseded duplicate run entirely — both its tool-call echo and its
+      // result body. Pairing stays consistent because we own both sides here.
+      if (superseded.has(part.id)) continue;
       content.push({
         type: "tool-call",
         toolCallId: part.toolCallId,
@@ -166,7 +213,7 @@ export function toModelMessages(history: ChatMessage[], current: string): ModelM
         input: proposalInput(part.request)
       });
       const output = part.result
-        ? describeResult(part.result)
+        ? describeResult(part.result, responseHandle(part.id), responseLabel(part.request))
         : "The user has not run this request yet.";
       toolResults.push({
         type: "tool-result",

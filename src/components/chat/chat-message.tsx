@@ -1,5 +1,6 @@
 import { ChevronRight, TriangleAlert } from "lucide-react";
 import { memo } from "react";
+import { responseHandle } from "@/core";
 import type { ReferenceClick } from "@/lib/references";
 import type { ChatError, ChatMessage, ProposedRequest } from "@/lib/types";
 import { Markdown } from "./markdown";
@@ -61,6 +62,7 @@ export const ChatMessageView = memo(function ChatMessageView({
             request={part.request}
             result={part.result}
             running={runningRequestId === part.id}
+            handle={responseHandle(part.id)}
             onConfirm={() => onConfirm(message.id, part.id)}
             onEdit={(request) => onEditRequest(message.id, part.id, request)}
           />

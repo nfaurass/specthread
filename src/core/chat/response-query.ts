@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, ProposedRequest } from "@/lib/types";
 
 /**
  * On-demand inspection of run responses. The full body of every executed request
@@ -8,22 +8,81 @@ import type { ChatMessage } from "@/lib/types";
  */
 
 export interface StoredResponse {
+  /** Short, stable handle (e.g. `r7`) the model can pass to pin this exact run. */
+  id: string;
+  /** Human label: `METHOD /path?query` — disambiguates near-identical requests. */
   label: string;
   status: number;
   body: unknown;
 }
 
-/** Index the run results in history by `METHOD /path` (the latest run of each wins). */
+/**
+ * The short, stable handle for a request part, derived from the part's unique
+ * append-only counter so the id the user sees on a card matches the one the model
+ * sees beside the result. Uniqueness comes straight from the part id's counter.
+ */
+export function responseHandle(partId: string): string {
+  const match = /(\d+)$/.exec(partId);
+  return match ? `r${match[1]}` : `r${partId}`;
+}
+
+/**
+ * The disambiguating label for a run: method + the request's real path AND query.
+ * Unlike the bare path template, this separates `?q=cats` from `?q=dogs`, so two
+ * calls to the same endpoint don't read as the same thing.
+ */
+export function responseLabel(request: ProposedRequest): string {
+  let pathQuery = request.url;
+  try {
+    const url = new URL(request.url);
+    pathQuery = url.pathname + url.search;
+  } catch {
+    // Relative or malformed URL — fall back to it verbatim.
+  }
+  return `${request.method} ${pathQuery}`;
+}
+
+/**
+ * Index every run in history — one entry per executed request part, each carrying
+ * its stable id. Nothing is collapsed here (so any historical run stays reachable
+ * by id); retry-collapse happens at lookup time, where a `METHOD /path` query
+ * resolves to the best run rather than an arbitrary one.
+ */
 export function collectResponses(history: ChatMessage[]): StoredResponse[] {
-  const map = new Map<string, StoredResponse>();
+  const out: StoredResponse[] = [];
   for (const message of history) {
     if (message.role !== "assistant") continue;
     for (const part of message.parts ?? []) {
       // Media responses aren't queryable JSON, so skip them.
       if (part.type !== "request" || !part.result || part.result.media) continue;
-      const { request, result } = part;
-      const label = `${request.method} ${request.target?.pathTemplate ?? request.url}`;
-      map.set(label, { label, status: result.status, body: result.body });
+      out.push({
+        id: responseHandle(part.id),
+        label: responseLabel(part.request),
+        status: part.result.status,
+        body: part.result.body
+      });
+    }
+  }
+  return out;
+}
+
+/** True for a 2xx status. */
+function isOk(status: number): boolean {
+  return status >= 200 && status < 300;
+}
+
+/**
+ * Collapse retries: one entry per label, keeping the run the model should reason
+ * over — the latest successful (2xx) run, or the latest run overall when none
+ * succeeded. Input order is document order, so a later winner naturally replaces
+ * an earlier one. This is what makes a re-run "overwrite" the old failed attempt.
+ */
+function bestPerLabel(responses: StoredResponse[]): StoredResponse[] {
+  const map = new Map<string, StoredResponse>();
+  for (const response of responses) {
+    const prev = map.get(response.label);
+    if (!prev || isOk(response.status) || !isOk(prev.status)) {
+      map.set(response.label, response);
     }
   }
   return [...map.values()];
@@ -111,13 +170,21 @@ function searchObject(root: unknown, term: string, max: number) {
   return out;
 }
 
-/** Locate a response by label — exact, then partial, then path-only. */
+/**
+ * Locate a response. An exact id (e.g. `r7`) pins that precise run — the only way
+ * to reach a superseded attempt. Otherwise the term is treated as a label and
+ * resolved against the best run per label (latest success), so a `METHOD /path`
+ * query lands on the run worth reading, not an arbitrary retry.
+ */
 function findResponse(responses: StoredResponse[], endpoint: string): StoredResponse | undefined {
-  const norm = endpoint.trim().toLowerCase();
+  const norm = endpoint.trim().replace(/^#/, "").toLowerCase();
+  const byId = responses.find((r) => r.id.toLowerCase() === norm);
+  if (byId) return byId;
+  const best = bestPerLabel(responses);
   return (
-    responses.find((r) => r.label.toLowerCase() === norm) ??
-    responses.find((r) => r.label.toLowerCase().includes(norm)) ??
-    responses.find((r) => r.label.toLowerCase().endsWith(norm))
+    best.find((r) => r.label.toLowerCase() === norm) ??
+    best.find((r) => r.label.toLowerCase().includes(norm)) ??
+    best.find((r) => r.label.toLowerCase().endsWith(norm))
   );
 }
 
@@ -129,7 +196,9 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
       message: "The user hasn't run any request yet, so there's nothing to inspect."
     };
   }
-  const available = responses.map((r) => r.label).join(", ");
+  const available = bestPerLabel(responses)
+    .map((r) => `${r.id} (${r.label})`)
+    .join(", ");
 
   // The model sometimes calls this without an endpoint. Don't crash on it —
   // point it at what's actually inspectable.
@@ -137,7 +206,7 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
   if (!endpoint) {
     return {
       found: false,
-      message: `Specify which response to inspect as "METHOD /path". Available: ${available}.`
+      message: `Specify which response to inspect by its id (e.g. r7) or "METHOD /path". Available: ${available}.`
     };
   }
 

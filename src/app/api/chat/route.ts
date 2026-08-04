@@ -19,6 +19,13 @@ interface ChatPayload {
   config: ChatConfig;
 }
 
+// The model routinely sends numeric/boolean values for query/path/header slots
+// (e.g. page_size: 50). Coerce them to strings at the boundary so a type mismatch
+// never rejects the tool call — that rejection is what made the model narrate a
+// doomed "retrying…" and leave the turn looking cut off. The builder stringifies
+// too, so this is belt-and-suspenders that also keeps the schema honest.
+const scalarValue = z.union([z.string(), z.number(), z.boolean()]).transform(String);
+
 // Intentionally has NO execute: a tool call without an executor ends the turn,
 // which is our natural stop signal. The model can still emit SEVERAL of these in
 // one final message (interleaved with text) to propose multiple requests — they
@@ -33,9 +40,9 @@ const proposeRequestTool = tool({
       .describe(
         "The exact path template from the spec, e.g. /pets/{petId}. Never a full URL, origin, or base path — put values in pathParams."
       ),
-    pathParams: z.record(z.string(), z.string()).optional().describe("Values for {…} path slots"),
-    query: z.record(z.string(), z.string()).optional().describe("Query string parameters"),
-    headers: z.record(z.string(), z.string()).optional().describe("Extra request headers"),
+    pathParams: z.record(z.string(), scalarValue).optional().describe("Values for {…} path slots"),
+    query: z.record(z.string(), scalarValue).optional().describe("Query string parameters"),
+    headers: z.record(z.string(), scalarValue).optional().describe("Extra request headers"),
     body: z.unknown().optional().describe("JSON request body, when the endpoint takes one"),
     rationale: z.string().optional().describe("One short line on why this request")
   })
@@ -138,7 +145,9 @@ export async function POST(request: Request): Promise<Response> {
     inputSchema: z.object({
       endpoint: z
         .string()
-        .describe("Which response to inspect, as 'METHOD /path' — the request that produced it."),
+        .describe(
+          "Which response to inspect: its short id (e.g. 'r7', shown as #r7 next to the result — pins that exact run) or 'METHOD /path' (resolves to the latest successful run of that request)."
+        ),
       search: z
         .string()
         .optional()

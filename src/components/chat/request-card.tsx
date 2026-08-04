@@ -28,6 +28,8 @@ interface RequestCardProps {
   request: ProposedRequest;
   result?: ExecuteResult;
   running: boolean;
+  /** Short, stable handle (e.g. `r7`) the assistant uses to refer to this run. */
+  handle: string;
   onConfirm: () => void;
   onEdit: (request: ProposedRequest) => void;
 }
@@ -37,7 +39,14 @@ type Tab = "params" | "body" | "headers" | "curl" | "response";
 const editInputClass =
   "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
 
-export function RequestCard({ request, result, running, onConfirm, onEdit }: RequestCardProps) {
+export function RequestCard({
+  request,
+  result,
+  running,
+  handle,
+  onConfirm,
+  onEdit
+}: RequestCardProps) {
   const params = request.parameters ?? [];
   const hasParams = params.length > 0;
   const paramValues = request.paramValues ?? initialParamValues(params);
@@ -85,8 +94,14 @@ export function RequestCard({ request, result, running, onConfirm, onEdit }: Req
 
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
-      {/* Request line: method · copiable URL · run controls */}
+      {/* Request line: id · method · copiable URL · run controls */}
       <div className="flex items-center gap-2 px-3 py-2.5">
+        <span
+          title="Response id — how the assistant refers to this run when looking it up"
+          className="shrink-0 select-none rounded-md border border-line bg-sidebar px-1.5 py-1 font-mono text-[10px] font-medium text-stone-500"
+        >
+          #{handle}
+        </span>
         <MethodChip method={request.method} className="h-7 min-w-16" />
         <div className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-line bg-sidebar pl-2.5 pr-1">
           <code
