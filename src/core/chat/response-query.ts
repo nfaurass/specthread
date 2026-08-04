@@ -88,12 +88,35 @@ function bestPerLabel(responses: StoredResponse[]): StoredResponse[] {
   return [...map.values()];
 }
 
+/** Comparison operators for a structured filter predicate. */
+export type PredicateOp = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists" | "in";
+
+/** One structured filter over array items: `field <op> value`. */
+export interface Predicate {
+  /** Dot/bracket path within each item, e.g. `organization.name`. */
+  field: string;
+  op: PredicateOp;
+  /** The comparison operand; omitted for `exists`. */
+  value?: unknown;
+}
+
 export interface InspectArgs {
   endpoint: string;
   search?: string;
   path?: string;
   offset?: number;
   limit?: number;
+  /** Project only these dot-paths from each item (a compact subset, not whole objects). */
+  fields?: string[];
+  /** Structured predicates over array items, ANDed together. */
+  where?: Predicate[];
+  /** Dot-path to sort array items by before paging. */
+  sort?: string;
+  order?: "asc" | "desc";
+  /** Return only the count of matching items, not the items. */
+  count?: boolean;
+  /** Return counts of matching items grouped by this dot-path's value. */
+  groupBy?: string;
 }
 
 const MAX_CHARS = 6000;
@@ -107,7 +130,7 @@ function bounded(value: unknown, max = MAX_CHARS): unknown {
     truncated: true,
     chars: serialized.length,
     preview: `${serialized.slice(0, max)}…`,
-    hint: "Narrow with search, path, or a smaller limit."
+    hint: "Narrow it: project with fields, filter with where/search, aggregate with count/groupBy, or lower limit."
   };
 }
 
@@ -125,17 +148,6 @@ function navigate(data: unknown, path: string): unknown | typeof NOT_FOUND {
     if (current === undefined) return NOT_FOUND;
   }
   return current;
-}
-
-/** Array elements whose serialized form contains the term, with their indices. */
-function searchArray(items: unknown[], term: string, limit: number) {
-  const matches: { index: number; value: unknown }[] = [];
-  for (let i = 0; i < items.length && matches.length < limit; i++) {
-    if ((JSON.stringify(items[i]) ?? "").toLowerCase().includes(term)) {
-      matches.push({ index: i, value: items[i] });
-    }
-  }
-  return matches;
 }
 
 /** Paths inside an object whose key or primitive value contains the term. */
@@ -170,6 +182,116 @@ function searchObject(root: unknown, term: string, max: number) {
   return out;
 }
 
+/** Read the value at a dot/bracket path within an item; undefined when absent. */
+function valueAt(item: unknown, path: string): unknown {
+  const result = navigate(item, path);
+  return result === NOT_FOUND ? undefined : result;
+}
+
+/** Numeric compare when both sides are numbers, else a locale string compare. */
+function compareValues(a: unknown, b: unknown): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a).localeCompare(String(b));
+}
+
+/** Equality that tolerates scalar type drift (the model may send `"200"` for `200`). */
+function looseEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  const scalar = (v: unknown) =>
+    typeof v === "string" || typeof v === "number" || typeof v === "boolean";
+  return scalar(a) && scalar(b) && String(a) === String(b);
+}
+
+/** Evaluate one predicate against an item. An unknown op never matches. */
+function matchesPredicate(item: unknown, { field, op, value }: Predicate): boolean {
+  const actual = valueAt(item, field);
+  switch (op) {
+    case "exists":
+      return value === false ? actual === undefined : actual !== undefined;
+    case "eq":
+      return looseEqual(actual, value);
+    case "ne":
+      return !looseEqual(actual, value);
+    case "gt":
+      return actual !== undefined && compareValues(actual, value) > 0;
+    case "gte":
+      return actual !== undefined && compareValues(actual, value) >= 0;
+    case "lt":
+      return actual !== undefined && compareValues(actual, value) < 0;
+    case "lte":
+      return actual !== undefined && compareValues(actual, value) <= 0;
+    case "contains":
+      return String(actual ?? "")
+        .toLowerCase()
+        .includes(String(value ?? "").toLowerCase());
+    case "in":
+      return Array.isArray(value) && value.some((v) => looseEqual(actual, v));
+    default:
+      return false;
+  }
+}
+
+/** Keep items satisfying every predicate (ANDed). */
+function applyWhere(items: unknown[], where: Predicate[]): unknown[] {
+  if (where.length === 0) return items;
+  return items.filter((item) => where.every((p) => matchesPredicate(item, p)));
+}
+
+/** Sort by a dot-path: numbers numerically, else by string; undefined sorts last. */
+function applySort(items: unknown[], key: string, order: "asc" | "desc"): unknown[] {
+  const dir = order === "desc" ? -1 : 1;
+  return [...items].sort((a, b) => {
+    const av = valueAt(a, key);
+    const bv = valueAt(b, key);
+    if (av === undefined && bv === undefined) return 0;
+    if (av === undefined) return 1;
+    if (bv === undefined) return -1;
+    return compareValues(av, bv) * dir;
+  });
+}
+
+/** Count items grouped by a dot-path's stringified value. */
+function groupCounts(items: unknown[], key: string): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) {
+    const value = valueAt(item, key);
+    const bucket = value === undefined ? "(missing)" : String(value);
+    counts[bucket] = (counts[bucket] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Project an object down to the requested dot-paths (keyed by the path as given). */
+function projectItem(item: unknown, fields: string[]): unknown {
+  if (!item || typeof item !== "object") return item;
+  const out: Record<string, unknown> = {};
+  for (const field of fields) {
+    const value = valueAt(item, field);
+    if (value !== undefined) out[field] = value;
+  }
+  return out;
+}
+
+/**
+ * A compact structural summary — top-level type, array length, and the keys of a
+ * sample element — so the model can author a precise fields/where query in ONE
+ * shot instead of probing or paging. Cheap enough to attach to every result.
+ */
+export function shapeOf(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const sample = value.find((v) => v && typeof v === "object" && !Array.isArray(v));
+    return {
+      type: "array",
+      length: value.length,
+      ...(sample ? { elementKeys: Object.keys(sample).slice(0, 40) } : {})
+    };
+  }
+  if (value && typeof value === "object") {
+    return { type: "object", keys: Object.keys(value).slice(0, 40) };
+  }
+  return { type: value === null ? "null" : typeof value };
+}
+
 /**
  * Locate a response. An exact id (e.g. `r7`) pins that precise run — the only way
  * to reach a superseded attempt. Otherwise the term is treated as a label and
@@ -188,7 +310,12 @@ function findResponse(responses: StoredResponse[], endpoint: string): StoredResp
   );
 }
 
-/** Answer a queryResponse tool call: search, drill, or page through a run response. */
+/**
+ * Answer a queryResponse tool call. Resolves the run, drills to `path`, then runs
+ * the pipeline server-side — filter (where) → search → aggregate (count/groupBy)
+ * or sort → project (fields) → page — returning only the distilled result plus a
+ * `shape` hint, so the model spends tokens on the answer, not the raw body.
+ */
 export function inspectResponse(responses: StoredResponse[], args: InspectArgs): unknown {
   if (responses.length === 0) {
     return {
@@ -222,39 +349,63 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
   if (args.path) {
     const navigated = navigate(data, args.path);
     if (navigated === NOT_FOUND) {
-      return { found: false, message: `Path "${args.path}" doesn't exist in that response.` };
+      return {
+        found: false,
+        message: `Path "${args.path}" doesn't exist in that response.`,
+        shape: shapeOf(response.body)
+      };
     }
     data = navigated;
   }
 
   const limit = Math.min(Math.max(args.limit ?? 25, 1), 100);
-
-  if (args.search) {
-    const term = args.search.toLowerCase();
-    if (Array.isArray(data)) {
-      const matches = searchArray(data, term, limit);
-      return {
-        found: true,
-        totalItems: data.length,
-        matched: matches.length,
-        items: bounded(matches)
-      };
-    }
-    const hits = searchObject(data, term, limit);
-    return { found: true, matched: hits.length, results: bounded(hits) };
-  }
+  const fields = Array.isArray(args.fields)
+    ? args.fields.filter((f) => typeof f === "string" && f.length > 0)
+    : [];
 
   if (Array.isArray(data)) {
+    // Narrow first — structured predicates, then a substring pass — both ANDed.
+    let items: unknown[] = data;
+    if (args.where && args.where.length > 0) items = applyWhere(items, args.where);
+    if (args.search) {
+      const term = args.search.toLowerCase();
+      items = items.filter((el) => (JSON.stringify(el) ?? "").toLowerCase().includes(term));
+    }
+    const matched = items.length;
+
+    // Aggregations return a tiny result — the whole point of not paging.
+    if (args.count) return { found: true, total: data.length, matched };
+    if (args.groupBy) {
+      return {
+        found: true,
+        total: data.length,
+        matched,
+        groups: bounded(groupCounts(items, args.groupBy))
+      };
+    }
+
+    if (args.sort) items = applySort(items, args.sort, args.order === "desc" ? "desc" : "asc");
     const offset = Math.max(args.offset ?? 0, 0);
-    const slice = data.slice(offset, offset + limit);
+    const page = items.slice(offset, offset + limit);
+    const projected = fields.length > 0 ? page.map((it) => projectItem(it, fields)) : page;
     return {
       found: true,
-      totalItems: data.length,
+      total: data.length,
+      matched,
       offset,
-      returned: slice.length,
-      items: bounded(slice)
+      returned: page.length,
+      shape: shapeOf(data),
+      items: bounded(projected)
     };
   }
 
-  return { found: true, data: bounded(data) };
+  // Object / primitive body.
+  if (args.search) {
+    const hits = searchObject(data, args.search.toLowerCase(), limit);
+    return { found: true, matched: hits.length, results: bounded(hits) };
+  }
+  if (fields.length > 0) {
+    return { found: true, shape: shapeOf(data), data: bounded(projectItem(data, fields)) };
+  }
+  return { found: true, shape: shapeOf(data), data: bounded(data) };
 }

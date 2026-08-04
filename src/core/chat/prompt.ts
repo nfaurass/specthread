@@ -6,7 +6,7 @@ import type {
   ProposedRequest,
   SchemaInfo
 } from "@/lib/types";
-import { responseHandle, responseLabel } from "./response-query";
+import { responseHandle, responseLabel, shapeOf } from "./response-query";
 
 /** Full detail for a referenced schema: name, description, and an example shape. */
 function describeSchema(schema: SchemaInfo): string {
@@ -23,7 +23,8 @@ function describeResult(result: ExecuteResult, handle: string, label: string): s
   }
   const full = JSON.stringify(result.body) ?? "null";
   if (full.length <= 600) return `${line}\n${full}`;
-  return `${line}\n${clip(full, 600)}\n[Preview truncated — full body is ${full.length} chars. Inspect this run with queryResponse(endpoint: "${handle}", search / path / offset) to read the rest; do NOT assume data is missing from this preview.]`;
+  const shape = JSON.stringify(shapeOf(result.body));
+  return `${line}\n${clip(full, 600)}\n[Preview truncated — full body is ${full.length} chars. Shape: ${shape}. Do NOT page through it by hand or assume data is missing: call queryResponse(endpoint: "${handle}", …) and process it server-side — project with fields, filter with where, or aggregate with count/groupBy.]`;
 }
 
 function describeEndpoint(endpoint: Endpoint): string {
@@ -101,7 +102,8 @@ export function buildSystemPrompt(
     "- Only call the proposeRequest tool when the user clearly wants to run or try a concrete request AND you are confident which endpoint and inputs to use. If you are unsure, or the question is conceptual/explanatory, do NOT propose — explain and reference endpoints inline instead. When in doubt, ask a brief clarifying question rather than guessing a request.",
     "- When the user asks for several things (e.g. create a user, then fetch it, then delete it), answer in ONE message: write a short line introducing the first step and emit a proposeRequest for it, then the next line and its proposeRequest, and so on — all in the same reply. Emit one proposeRequest per request. Once you have proposed the requests your turn is complete; do NOT repeat a request you already proposed, and do NOT restate them afterward.",
     "- ALWAYS call getEndpointDetails(method, path) immediately before EVERY proposeRequest — every time, no exceptions, even for a trivial GET or an endpoint already described above. Build the request to match exactly what it returns; never invent, rename, or drop required fields.",
-    "- Run-response previews in the conversation are TRUNCATED. To answer anything about what a request returned — especially finding a specific item in a long list or a value deep in the JSON — call queryResponse(endpoint, search/path/offset) and use its result. NEVER tell the user data is missing or the response was cut off; look it up instead.",
+    "- Run-response previews in the conversation are TRUNCATED. To answer anything about what a request returned — especially finding a specific item in a long list or a value deep in the JSON — call queryResponse and use its result. NEVER tell the user data is missing or the response was cut off; look it up instead.",
+    "- queryResponse processes the response SERVER-SIDE so you spend tokens only on the answer, not the raw data. For a big list, do it in ONE call: `fields` to project just the columns you need (e.g. ['id','title']), `where` to filter (e.g. [{field:'license',op:'eq',value:'lov2'}]), `sort`+`limit` for top-N, `count` for 'how many', `groupBy` for a breakdown. NEVER page through a long array by hand to find or tally something — that wastes tokens. Each result carries a `shape` (array length + element keys); use it to write the exact query, then use those keys in fields/where.",
     '- Each run\'s result is tagged with a short id like `#r7` next to it. To inspect a specific response, pass that id as `endpoint` (e.g. queryResponse(endpoint: "r7", …)) — it pins that exact run, which matters when two requests look almost identical. A plain `METHOD /path` also works and resolves to the latest SUCCESSFUL run of that request, so if a request was retried you get the good result, not the old failed one. Do ONE lookup with the right id rather than guessing several times.',
     "- You get exactly ONE chance to propose a request per turn, then the user runs it — you do NOT run it yourself and you cannot retry within the turn. So NEVER narrate a retry: no 'retrying…', 'let me try again', or 'that value needs to be a string'. If an input needs correcting, just emit the single corrected proposeRequest, silently. Numbers and booleans are fine as query/path/header values — they're coerced for you.",
     "- Look up endpoint details, schema details, and response contents SILENTLY. Do not announce it or narrate your process — never say things like 'let me fetch the schema' or 'the response got cut off'. Just call the tools and write the actual answer.",

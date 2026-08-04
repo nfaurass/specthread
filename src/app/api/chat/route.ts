@@ -141,21 +141,58 @@ export async function POST(request: Request): Promise<Response> {
   const responses = collectResponses(history);
   const queryResponse = tool({
     description:
-      "Inspect the FULL body of a response the user already ran. The response summaries in the conversation are truncated, so use this to find data that isn't visible in them — a specific item in a long list, a value deep in the JSON, etc. Search within it or page through arrays.",
+      "Query the FULL body of a response the user already ran (conversation previews are truncated). Process it SERVER-SIDE and get back only what you need — never page through a long list by hand. Project fields, filter with where, sort, or aggregate with count/groupBy in ONE call. Every result includes a `shape` (type, array length, sample element keys) so you can build the exact query in a single shot.",
     inputSchema: z.object({
       endpoint: z
         .string()
         .describe(
           "Which response to inspect: its short id (e.g. 'r7', shown as #r7 next to the result — pins that exact run) or 'METHOD /path' (resolves to the latest successful run of that request)."
         ),
-      search: z
-        .string()
-        .optional()
-        .describe("Case-insensitive text to find (e.g. a name); returns matching entries."),
       path: z
         .string()
         .optional()
-        .describe("Drill into a field first, e.g. 'data' or 'result[2].items'."),
+        .describe(
+          "Drill into a field first, e.g. 'data' or 'result[2].items'. Do this when the array you want is nested."
+        ),
+      fields: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "Project ONLY these dot-paths from each item, e.g. ['id','title','organization.name'] — returns a compact subset instead of whole objects. Use this to avoid pulling huge records."
+        ),
+      where: z
+        .array(
+          z.object({
+            field: z.string().describe("Dot-path within each item, e.g. 'organization.name'."),
+            op: z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "contains", "exists", "in"]),
+            value: z
+              .unknown()
+              .optional()
+              .describe("Operand; omit for 'exists'. 'in' takes an array.")
+          })
+        )
+        .optional()
+        .describe(
+          "Filter array items by structured predicates, ALL ANDed. e.g. [{field:'license',op:'eq',value:'lov2'}]."
+        ),
+      sort: z.string().optional().describe("Dot-path to sort array items by before paging."),
+      order: z.enum(["asc", "desc"]).optional().describe("Sort direction (default asc)."),
+      count: z
+        .boolean()
+        .optional()
+        .describe("Return ONLY the number of matching items — cheapest way to answer 'how many'."),
+      groupBy: z
+        .string()
+        .optional()
+        .describe(
+          "Return counts of matching items grouped by this dot-path's value (a histogram)."
+        ),
+      search: z
+        .string()
+        .optional()
+        .describe(
+          "Case-insensitive substring to find; narrows array items or locates paths in an object."
+        ),
       offset: z.number().int().optional().describe("For array bodies: start index (default 0)."),
       limit: z
         .number()
