@@ -34,6 +34,8 @@ export function computeConversationMetrics(messages: ChatMessage[]): Conversatio
           estCompletionTokens += estimateTokens(part.text);
           continue;
         }
+        // Lookups are a UI affordance, not a proposed request — don't count them.
+        if (part.type === "lookups") continue;
         proposedRequests += 1;
         if (part.result) {
           executedRequests += 1;

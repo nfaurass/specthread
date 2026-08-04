@@ -204,6 +204,8 @@ export function toModelMessages(history: ChatMessage[], current: string): ModelM
         if (part.text.trim()) content.push({ type: "text", text: part.text });
         continue;
       }
+      // Lookups are a UI-only affordance — never replayed into model history.
+      if (part.type === "lookups") continue;
       if (!part.toolCallId) continue;
       // Drop a superseded duplicate run entirely — both its tool-call echo and its
       // result body. Pairing stays consistent because we own both sides here.

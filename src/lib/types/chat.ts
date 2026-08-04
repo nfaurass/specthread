@@ -102,11 +102,24 @@ export interface ChatError {
 
 /**
  * One ordered block of an assistant turn. A single reply interleaves prose with
- * any number of proposed requests, e.g. text → request → text → request, so the
- * model can explain each step and propose a request for it in the same answer.
+ * silent lookups and any number of proposed requests, e.g.
+ * text → lookups → text → request, so the model can explain each step, show what
+ * it looked up, and propose a request for it — all in order, in the same answer.
  */
 export type AssistantPart =
   | { type: "text"; id: string; text: string }
+  | {
+      /**
+       * A run of silent spec/response lookups the model made back-to-back with no
+       * prose between them, shown inline as one collapsible panel where they
+       * happened. Consecutive lookups accrue here; the next text part ends the run,
+       * so a later lookup opens a fresh group below that text. Not de-duped.
+       */
+      type: "lookups";
+      id: string;
+      /** Each lookup label, in call order, e.g. `GET /pets/{petId}` or `#Pet`. */
+      lookups: string[];
+    }
   | {
       type: "request";
       id: string;
@@ -130,6 +143,4 @@ export interface ChatMessage {
   error?: ChatError;
   /** Real token usage for the turn, reported by the provider. */
   usage?: { inputTokens: number; outputTokens: number };
-  /** Behind-the-scenes schema lookups, shown in a collapsed "Thinking" panel. */
-  reasoning?: string;
 }

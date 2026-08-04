@@ -42,6 +42,22 @@ function appendTextDelta(parts: AssistantPart[], delta: string): AssistantPart[]
   return [...parts, { type: "text", id: nextId("part"), text: delta }];
 }
 
+/**
+ * Record a silent lookup. Consecutive lookups accrue into the trailing `lookups`
+ * part; anything else last (text, a request) means the model resumed in between,
+ * so we open a fresh group. Because a `lookups` part is not text, text resuming
+ * after it also starts a new text part — which is what keeps a pre-lookup line
+ * from gluing onto the one the model writes when it comes back. Not de-duped:
+ * every call is shown, in order.
+ */
+function appendLookup(parts: AssistantPart[], lookup: string): AssistantPart[] {
+  const last = parts.at(-1);
+  if (last?.type === "lookups") {
+    return [...parts.slice(0, -1), { ...last, lookups: [...last.lookups, lookup] }];
+  }
+  return [...parts, { type: "lookups", id: nextId("part"), lookups: [lookup] }];
+}
+
 /** Update the assistant message's parts in place, by id. */
 function withParts(
   messages: ChatMessage[],
@@ -175,14 +191,11 @@ export function useChat({
             withParts(prev, assistantId, (parts) => appendTextDelta(parts, delta))
           );
         } else if (event.type === "reasoning") {
-          // A schema lookup — note it in the collapsed "Thinking" panel without
-          // touching the visible answer (lookups are meant to be silent).
-          const note = `_Looked up \`${event.lookup}\`_`;
+          // A silent lookup — fold it into an inline "Lookups" group at the exact
+          // point in the reply where it happened (see appendLookup).
+          const { lookup } = event;
           setMessages((prev) =>
-            prev.map((m) => {
-              if (m.id !== assistantId || m.reasoning?.includes(note)) return m;
-              return { ...m, reasoning: `${m.reasoning ? `${m.reasoning}\n\n` : ""}${note}` };
-            })
+            withParts(prev, assistantId, (parts) => appendLookup(parts, lookup))
           );
         } else if (event.type === "request") {
           const { request, toolCallId } = event;

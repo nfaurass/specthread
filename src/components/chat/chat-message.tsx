@@ -39,24 +39,34 @@ export const ChatMessageView = memo(function ChatMessageView({
   const parts = message.parts ?? [];
   const streaming = message.streaming === true;
   const lastPart = parts.at(-1);
-  // Streaming text is its own progress signal, so no cursor there. We only show a
-  // loader while waiting for content: before anything arrives (and no Lookups
-  // panel is standing in) or in the gap after a request card.
-  const showLoader =
-    streaming && ((parts.length === 0 && !message.reasoning) || lastPart?.type === "request");
+  // Streaming text is its own progress signal, so no cursor there. A trailing
+  // Lookups group carries its own "Looking things up…" state, so it stands in for
+  // the loader too. We only show a loader while waiting for content: before
+  // anything arrives, or in the gap after a request card.
+  const showLoader = streaming && (parts.length === 0 || lastPart?.type === "request");
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {message.reasoning && (
-        <ReasoningPanel text={message.reasoning} active={streaming && parts.length === 0} />
-      )}
-
-      {parts.map((part) =>
-        part.type === "text" ? (
-          <div key={part.id} className="min-w-0 text-sm leading-relaxed text-stone-800">
-            <Markdown text={part.text} onReference={onReference} />
-          </div>
-        ) : (
+      {parts.map((part, index) => {
+        if (part.type === "text") {
+          return (
+            <div key={part.id} className="min-w-0 text-sm leading-relaxed text-stone-800">
+              <Markdown text={part.text} onReference={onReference} />
+            </div>
+          );
+        }
+        if (part.type === "lookups") {
+          return (
+            <LookupsPanel
+              key={part.id}
+              lookups={part.lookups}
+              // Active only while it's the trailing part of a still-streaming reply
+              // — i.e. the model is mid-lookup and hasn't resumed writing yet.
+              active={streaming && index === parts.length - 1}
+            />
+          );
+        }
+        return (
           <RequestCard
             key={part.id}
             request={part.request}
@@ -66,8 +76,8 @@ export const ChatMessageView = memo(function ChatMessageView({
             onConfirm={() => onConfirm(message.id, part.id)}
             onEdit={(request) => onEditRequest(message.id, part.id, request)}
           />
-        )
-      )}
+        );
+      })}
 
       {showLoader && <TypingDots />}
 
@@ -137,8 +147,14 @@ function TypingDots() {
   );
 }
 
-/** Collapsed panel listing the spec/response lookups the model ran for this turn. */
-function ReasoningPanel({ text, active }: { text: string; active: boolean }) {
+/**
+ * Collapsed panel for one inline run of consecutive lookups, rendered where it
+ * happened in the reply. `active` pulses the label while the model is still
+ * looking things up (this group is the trailing part of a streaming turn).
+ */
+function LookupsPanel({ lookups, active }: { lookups: string[]; active: boolean }) {
+  // Reproduce the prior look: one italic "Looked up `x`" line per call, in order.
+  const text = lookups.map((lookup) => `_Looked up \`${lookup}\`_`).join("\n\n");
   return (
     <details className="group rounded-lg border border-line bg-sidebar text-xs">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-1.5 font-medium text-stone-500 hover:text-stone-700 [&::-webkit-details-marker]:hidden">
