@@ -8,10 +8,6 @@
 export const barButtonClass =
   "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300 hover:bg-surface-sunken hover:text-stone-800";
 
-/** Square icon-only variant of the bar button. */
-export const barIconButtonClass =
-  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-stone-600 transition-colors hover:border-stone-300 hover:bg-surface-sunken hover:text-stone-800";
-
 /** Filled primary bar button (Load). */
 export const barPrimaryClass =
   "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md bg-stone-900 px-4 text-xs font-medium text-white transition-colors hover:bg-stone-700 disabled:opacity-50 disabled:hover:bg-stone-900";
