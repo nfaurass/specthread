@@ -29,7 +29,7 @@ export const ChatMessageView = memo(function ChatMessageView({
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-3/4 break-words rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm leading-relaxed text-stone-800 shadow-sm">
+        <div className="max-w-3/4 break-words rounded-2xl rounded-br-sm bg-surface px-4 py-3 text-sm leading-relaxed text-stone-800 shadow-sm">
           <Markdown text={message.text} onReference={onReference} />
         </div>
       </div>

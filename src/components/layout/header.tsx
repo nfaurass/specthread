@@ -1,6 +1,7 @@
 import { ArrowLeft, House, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { barButtonClass } from "@/components/ui/control";
+import { ThemeToggle } from "./theme-toggle";
 
 const REPO_URL = "https://github.com/nfaurass/specthread";
 
@@ -55,12 +56,15 @@ export function Header({ backHref, onHome }: HeaderProps) {
         </a>
         <span className="font-mono font-semibold text-stone-900">specthread</span>
       </div>
-      {!backHref && (
-        <Link href="/settings" title="Settings" className={`absolute right-3 ${barButtonClass}`}>
-          <Settings2 size={14} />
-          Settings
-        </Link>
-      )}
+      <div className="absolute right-3 flex items-center gap-1">
+        <ThemeToggle />
+        {!backHref && (
+          <Link href="/settings" title="Settings" className={barButtonClass}>
+            <Settings2 size={14} />
+            Settings
+          </Link>
+        )}
+      </div>
     </header>
   );
 }

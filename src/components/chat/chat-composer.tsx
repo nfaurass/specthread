@@ -152,7 +152,7 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
             type="button"
             onClick={onSend}
             disabled={!canSend}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-white transition-colors hover:bg-stone-700 disabled:opacity-40"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-inverse text-inverse-fg transition-colors hover:bg-inverse/85 disabled:opacity-40"
             title="Send"
             aria-label="Send message"
           >

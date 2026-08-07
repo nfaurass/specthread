@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-app-mono), ui-monospace, "SFMono-Regular", monospace;
@@ -12,6 +14,8 @@
   --color-accent: #0090ff;
   --color-accent-soft: #e6f4ff;
   --color-positive: #16a34a;
+  --color-inverse: #1c1917;
+  --color-inverse-fg: #ffffff;
   --color-method-get: #1d4ed8;
   --color-method-post: #16a34a;
   --color-method-put: #ea580c;
@@ -22,6 +26,56 @@
   --color-method-neutral: #78716c;
 }
 
+:root {
+  --fg: #292524;
+  --scrollbar: #d6d3d1;
+  --scrollbar-hover: #a8a29e;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-surface: #24211f;
+  --color-canvas: #1a1817;
+  --color-sidebar: #201d1b;
+  --color-surface-muted: #2a2624;
+  --color-surface-sunken: #302c29;
+  --color-line: #38332f;
+  --color-accent: #3b9eff;
+  --color-accent-soft: #12283b;
+  --color-positive: #34d058;
+  --color-inverse: #ececea;
+  --color-inverse-fg: #1c1917;
+
+  --color-method-get: #60a5fa;
+  --color-method-post: #4ade80;
+  --color-method-put: #fb923c;
+  --color-method-delete: #f87171;
+  --color-method-patch: #2dd4bf;
+  --color-method-head: #a78bfa;
+  --color-method-options: #38bdf8;
+  --color-method-neutral: #a8a29e;
+
+  --color-stone-50: #1a1817;
+  --color-stone-100: #201d1b;
+  --color-stone-200: #2c2825;
+  --color-stone-300: #48433e;
+  --color-stone-400: #857e76;
+  --color-stone-500: #979089;
+  --color-stone-600: #bdb8b2;
+  --color-stone-700: #d6d2cd;
+  --color-stone-800: #e6e2dd;
+  --color-stone-900: #f4f2ef;
+  --color-stone-950: #faf9f7;
+
+  --color-amber-700: #fbbf24;
+
+  --fg: #e7e4e0;
+  --scrollbar: #45403b;
+  --scrollbar-hover: #5c564f;
+}
+
 html,
 body {
   height: 100%;
@@ -29,7 +83,7 @@ body {
 
 body {
   background: var(--color-canvas);
-  color: #292524;
+  color: var(--fg);
 }
 
 button:not(:disabled),
@@ -48,7 +102,7 @@ button:disabled,
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #d6d3d1 transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -61,12 +115,12 @@ button:disabled,
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #d6d3d1;
+  background-color: var(--scrollbar);
   border-radius: 9999px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #a8a29e;
+  background-color: var(--scrollbar-hover);
 }
