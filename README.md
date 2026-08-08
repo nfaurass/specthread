@@ -8,7 +8,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 
-[Try it live](https://specthread.vercel.app/) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Contributing](#contributing)
+[Try it live](https://specthread.vercel.app/) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](docs/ARCHITECTURE.md) · [Contributing](#contributing)
 
 ![specthread turning an OpenAPI spec into a runnable conversation](docs/preview.png)
 
@@ -21,6 +21,11 @@ model key.
 There's a [hosted version](https://specthread.vercel.app/) for anyone who just wants to try it
 without setting anything up. If you'd rather keep everything on your own machine, you can
 self-host it just as easily. That's what it's built for.
+
+> [!NOTE]
+> **Want the technical tour?** [**How specthread works →**](docs/ARCHITECTURE.md) walks
+> through the architecture, the design decisions, and how one message travels from the
+> chat box to a running request.
 
 ## Why
 
