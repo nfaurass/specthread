@@ -8,7 +8,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 
-[Try it live](https://specthread.vercel.app/) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](docs/ARCHITECTURE.md) · [Contributing](#contributing)
+[Try it live](https://specthread.vercel.app/) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](docs/ARCHITECTURE.md) · [Benchmarks](docs/BENCHMARKS.md) · [Contributing](#contributing)
 
 ![specthread turning an OpenAPI spec into a runnable conversation](docs/preview.png)
 
