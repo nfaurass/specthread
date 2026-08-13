@@ -363,11 +363,38 @@ function parseRequestBody(root: Obj, op: Obj, isV2: boolean): unknown {
   return sampleFromSchema(root, json.schema, new Set());
 }
 
-/** Build a representative example instance from a schema (example/default aware). */
-function sampleFromSchema(root: Obj, schema: unknown, seen: Set<string>): unknown {
+// Hard limits on generated examples. The per-path `seen` set below only stops a
+// branch from re-entering the SAME $ref — it does NOT stop combinatorial blowup
+// across a web of DIFFERENT schemas that reference each other (a diamond expands
+// every shared node once per path). A densely cross-referential schema graph can
+// therefore expand into megabytes per example, bloating the payload we ship to the
+// chat route. Bound both nesting depth and total emitted nodes so any single
+// example stays small regardless of how tangled the schema is.
+const MAX_SAMPLE_DEPTH = 12;
+const MAX_SAMPLE_NODES = 800;
+
+/** Build a representative example instance from a schema (example/default aware).
+ * `ctx` carries a shared node budget for one top-level example; `depth` bounds
+ * nesting. Both stop pathological (mutually recursive) schemas from exploding. */
+function sampleFromSchema(
+  root: Obj,
+  schema: unknown,
+  seen: Set<string>,
+  ctx: { nodes: number } = { nodes: 0 },
+  depth = 0
+): unknown {
+  if (depth > MAX_SAMPLE_DEPTH || ctx.nodes > MAX_SAMPLE_NODES) return null;
+  ctx.nodes++;
+
   if (isObject(schema) && typeof schema.$ref === "string") {
     if (seen.has(schema.$ref)) return null;
-    return sampleFromSchema(root, resolveRef(root, schema.$ref), new Set(seen).add(schema.$ref));
+    return sampleFromSchema(
+      root,
+      resolveRef(root, schema.$ref),
+      new Set(seen).add(schema.$ref),
+      ctx,
+      depth + 1
+    );
   }
   if (!isObject(schema)) return null;
 
@@ -381,25 +408,26 @@ function sampleFromSchema(root: Obj, schema: unknown, seen: Set<string>): unknow
   if (allOf.length > 0) {
     const merged: Obj = {};
     for (const part of allOf) {
-      const sampled = sampleFromSchema(root, part, seen);
+      const sampled = sampleFromSchema(root, part, seen, ctx, depth + 1);
       if (isObject(sampled)) Object.assign(merged, sampled);
     }
     return merged;
   }
   const variant = asArray(schema.oneOf)[0] ?? asArray(schema.anyOf)[0];
-  if (variant !== undefined) return sampleFromSchema(root, variant, seen);
+  if (variant !== undefined) return sampleFromSchema(root, variant, seen, ctx, depth + 1);
 
   const type = asString(schema.type);
   const properties = asRecord(schema.properties);
   if (type === "object" || Object.keys(properties).length > 0) {
     const out: Obj = {};
     for (const [key, propSchema] of Object.entries(properties)) {
-      out[key] = sampleFromSchema(root, propSchema, seen);
+      if (ctx.nodes > MAX_SAMPLE_NODES) break;
+      out[key] = sampleFromSchema(root, propSchema, seen, ctx, depth + 1);
     }
     return out;
   }
   if (type === "array") {
-    return [sampleFromSchema(root, schema.items, seen)];
+    return [sampleFromSchema(root, schema.items, seen, ctx, depth + 1)];
   }
   return samplePrimitive(type, asString(schema.format));
 }
