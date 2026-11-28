@@ -6,11 +6,6 @@ import remarkGfm from "remark-gfm";
 import { methodPillClass, SCHEMA_PILL_CLASS } from "@/components/endpoints/method-chip";
 import { parseReference, type ReferenceClick } from "@/lib/references";
 
-/**
- * Inline code reading as `METHOD /path` or `#Schema` is colored like a reference
- * chip — and, when a handler is provided, becomes a button that focuses the item
- * in the sidebar so the user can inspect it.
- */
 function InlineCode({
   children,
   onReference
@@ -42,12 +37,10 @@ function InlineCode({
   return <code className={cls}>{children}</code>;
 }
 
-/** Build the markdown element map, closing over the reference-click handler. */
 function buildComponents(onReference?: (ref: ReferenceClick) => void): Components {
   return {
     ...BASE_COMPONENTS,
     code: ({ className, children }) => {
-      // Fenced blocks carry a `language-*` class or span multiple lines.
       const isBlock =
         (className?.includes("language-") ?? false) || String(children).includes("\n");
       return isBlock ? (
@@ -102,11 +95,6 @@ const BASE_COMPONENTS: Components = {
   td: ({ children }) => <td className="border border-line px-2 py-1 align-top">{children}</td>
 };
 
-/**
- * Render assistant/user markdown with app-styled elements and method-colored
- * `METHOD /path` reference chips (matching the composer + sidebar). When
- * `onReference` is provided, those chips are clickable and focus the sidebar.
- */
 export function Markdown({
   text,
   onReference

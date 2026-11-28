@@ -1,12 +1,6 @@
 import { readCappedText } from "@/core/execution/wire";
 import { isPrivateHost } from "@/lib/server/net";
 
-/**
- * CORS fallback for spec fetching: the browser tries a spec URL directly first
- * and only calls this when blocked. This route just fetches the raw text
- * server-side (with guards) — parsing still happens on the client.
- */
-
 const ACCEPT = "application/json, application/yaml, text/yaml, text/plain, */*";
 const MAX_SPEC_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;

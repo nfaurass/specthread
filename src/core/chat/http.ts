@@ -1,7 +1,6 @@
 import type { ChatError, ProposedRequest } from "@/lib/types";
 import type { ChatEngine, TurnEvent } from "./contract";
 
-/** Events the `/api/chat` SSE stream emits (mirrors the route). */
 type ServerEvent =
   | { type: "text"; delta: string }
   | { type: "request"; request: ProposedRequest; toolCallId: string }
@@ -9,7 +8,6 @@ type ServerEvent =
   | { type: "usage"; inputTokens: number; outputTokens: number }
   | { type: "error"; message: string; detail?: string; source?: ChatError["source"] };
 
-/** Real chat engine: POST the turn to `/api/chat` and stream events back. */
 export const httpChatEngine: ChatEngine = {
   async *sendTurn(input) {
     let response: Response;
@@ -54,7 +52,7 @@ export const httpChatEngine: ChatEngine = {
       buffer += decoder.decode(value, { stream: true });
 
       let boundary: number;
-      // biome-ignore lint/suspicious/noAssignInExpressions: standard SSE frame splitting
+
       while ((boundary = buffer.indexOf("\n\n")) !== -1) {
         const frame = buffer.slice(0, boundary).trim();
         buffer = buffer.slice(boundary + 2);
@@ -94,7 +92,6 @@ function toTurnEvent(event: ServerEvent): TurnEvent {
   }
 }
 
-/** Turn a non-OK /api/chat response into a rich error (status + any body). */
 async function errorFromResponse(response: Response): Promise<ChatError> {
   let body = "";
   let message = "The model service returned an error.";
@@ -102,9 +99,7 @@ async function errorFromResponse(response: Response): Promise<ChatError> {
     body = await response.text();
     const data = JSON.parse(body) as { error?: string };
     if (typeof data.error === "string") message = data.error;
-  } catch {
-    // not JSON — keep the raw text as detail
-  }
+  } catch {}
   return {
     message,
     detail: `HTTP ${response.status} ${response.statusText}${body ? `\n\n${body}` : ""}`,

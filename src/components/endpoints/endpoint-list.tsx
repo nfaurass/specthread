@@ -15,10 +15,9 @@ import {
 import { EndpointItem } from "./endpoint-item";
 import { MethodChip, SchemaChip } from "./method-chip";
 
-/** A request to reveal a specific endpoint/schema row; `nonce` re-triggers repeats. */
 export interface SidebarFocus {
   kind: "endpoint" | "schema";
-  /** The row's focus key: an endpoint id, or a schema name. */
+
   key: string;
   nonce: number;
 }
@@ -32,18 +31,14 @@ interface EndpointListProps {
   onSelect: (endpoint: Endpoint) => void;
   onSelectSchema: (schema: SchemaInfo) => void;
   onToggleTag: (tag: string) => void;
-  /** When set, switch to the right tab and scroll/flash the referenced row. */
+
   focus?: SidebarFocus | null;
-  /** A spec is currently loading (show a spinner instead of the empty state). */
+
   loading?: boolean;
 }
 
 type Tab = "endpoints" | "schemas";
 
-/**
- * Memoized so it stays static while the user types in the chat composer or a
- * reply streams — its props only change on spec/selection/collapse actions.
- */
 export const EndpointList = memo(function EndpointList({
   endpoints,
   tags,
@@ -60,9 +55,9 @@ export const EndpointList = memo(function EndpointList({
   const [tab, setTab] = useState<Tab>("endpoints");
   const [filter, setFilter] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
-  // The row key currently flashing after a reference click (cleared on a timer).
+
   const [flashKey, setFlashKey] = useState<string | null>(null);
-  // Empty = no method filter (show all).
+
   const [activeMethods, setActiveMethods] = useState<HttpMethod[]>([]);
 
   const availableMethods = useMemo(
@@ -83,9 +78,9 @@ export const EndpointList = memo(function EndpointList({
   const shown = groups.reduce((n, g) => n + g.endpoints.length, 0);
 
   const showSchemaUsage = settings.endpoints.showSchemaUsage;
-  // Stable lookup so the endpoint rows can resolve a used schema name to its info.
+
   const schemaByName = useMemo(() => new Map(schemas.map((s) => [s.name, s])), [schemas]);
-  // Reverse index: which endpoints reference each schema (only built when shown).
+
   const schemaUsage = useMemo(() => {
     const map = new Map<string, string[]>();
     if (!showSchemaUsage) return map;
@@ -99,9 +94,6 @@ export const EndpointList = memo(function EndpointList({
     return map;
   }, [endpoints, showSchemaUsage]);
 
-  // Reveal a clicked reference: switch to its tab, then scroll it into view and
-  // flash it. Polls a few frames so a just-switched tab / expanded group has time
-  // to mount the row before we look for it.
   useEffect(() => {
     if (!focus) return;
     setTab(focus.kind === "schema" ? "schemas" : "endpoints");
@@ -180,7 +172,6 @@ export const EndpointList = memo(function EndpointList({
         />
       ) : (
         <>
-          {/* Filter controls */}
           <div className="flex flex-col gap-2 border-b border-line/70 px-5 py-4">
             <div className="relative">
               <Search
@@ -230,7 +221,6 @@ export const EndpointList = memo(function EndpointList({
             )}
           </div>
 
-          {/* Grouped endpoints */}
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
             {shown === 0 ? (
               <p className="px-2 py-6 text-center text-sm text-stone-600">
@@ -311,7 +301,6 @@ export const EndpointList = memo(function EndpointList({
   );
 });
 
-/** One tab in the sidebar header, with its item count. */
 function TabButton({
   label,
   count,
@@ -341,7 +330,6 @@ function TabButton({
   );
 }
 
-/** Browsable list of the spec's named schemas — mirrors the endpoint list. */
 function SchemasView({
   schemas,
   onSelect,
@@ -350,9 +338,9 @@ function SchemasView({
 }: {
   schemas: SchemaInfo[];
   onSelect: (schema: SchemaInfo) => void;
-  /** Reverse map of schema name → endpoints using it; undefined = feature off. */
+
   usage?: Map<string, string[]>;
-  /** The schema name currently flashing after a reference click, if any. */
+
   flashKey?: string | null;
 }) {
   const [query, setQuery] = useState("");
@@ -406,10 +394,6 @@ function SchemasView({
   );
 }
 
-/**
- * A schema row styled like an endpoint row: click the row to drop a `#Schema`
- * reference into the composer; the chevron reveals its example shape inline.
- */
 function SchemaItem({
   schema,
   onSelect,
@@ -418,9 +402,9 @@ function SchemaItem({
 }: {
   schema: SchemaInfo;
   onSelect: (schema: SchemaInfo) => void;
-  /** Endpoints referencing this schema; undefined = usage feature off. */
+
   usedBy?: string[];
-  /** Briefly highlight this row after a reference click. */
+
   flash?: boolean;
 }) {
   const [open, setOpen] = useState(false);

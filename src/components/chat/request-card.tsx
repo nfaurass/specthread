@@ -28,7 +28,7 @@ interface RequestCardProps {
   request: ProposedRequest;
   result?: ExecuteResult;
   running: boolean;
-  /** Short, stable handle (e.g. `r7`) the assistant uses to refer to this run. */
+
   handle: string;
   onConfirm: () => void;
   onEdit: (request: ProposedRequest) => void;
@@ -54,7 +54,6 @@ export function RequestCard({
     (p) => validateParamValue(p, paramValues[paramKey(p)] ?? "") !== null
   );
 
-  // Lead with Params when the spec declares any, so required ones aren't missed.
   const tabs = useMemo<{ id: Tab; label: string }[]>(
     () => [
       ...(hasParams ? [{ id: "params" as const, label: "Params" }] : []),
@@ -74,7 +73,6 @@ export function RequestCard({
   const headerEntries = Object.entries(request.headers);
   const curl = useMemo(() => toCurl(request), [request]);
 
-  // Jump to the response once it lands.
   useEffect(() => {
     if (result) setTab("response");
   }, [result]);
@@ -94,7 +92,6 @@ export function RequestCard({
 
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
-      {/* Request line: id · method · copiable URL · run controls */}
       <div className="flex items-center gap-2 px-3 py-2.5">
         <span
           title="Response id — how the assistant refers to this run when looking it up"
@@ -164,7 +161,6 @@ export function RequestCard({
         </p>
       )}
 
-      {/* Tab bar */}
       <div className="flex items-center gap-1 border-b border-line px-2">
         {tabs.map((t) => {
           const on = tab === t.id;
@@ -188,7 +184,6 @@ export function RequestCard({
         })}
       </div>
 
-      {/* Tab content — floor matches the empty Body height so tabs don't jump. */}
       <div className="max-h-80 min-h-16 overflow-auto bg-sidebar">
         {tab === "params" && <ParamEditor request={request} onEdit={onEdit} />}
 
@@ -240,7 +235,6 @@ function rowId(): string {
   return `h-${rowCounter}`;
 }
 
-/** Full edit surface for a proposed request — method, URL, headers, and body. */
 function RequestEditor({
   request,
   onCancel,
@@ -393,11 +387,6 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <div className="px-3 py-6 text-center text-xs text-stone-600">{children}</div>;
 }
 
-/**
- * Spec-driven auth for the request: shows which scheme is applied, lets the user
- * pick between alternatives when the endpoint accepts several (OR), and nudges
- * them to the Target API config when the chosen scheme has no credential yet.
- */
 function AuthBar({
   request,
   onEdit
@@ -442,10 +431,6 @@ function AuthBar({
   );
 }
 
-/**
- * Editable view of the spec's declared parameters. Each value is type-checked and
- * flows back into the request's URL (path/query) or headers as the user types.
- */
 function ParamEditor({
   request,
   onEdit
@@ -466,7 +451,6 @@ function ParamEditor({
     onEdit(applyParamValues(request, next));
   };
 
-  // A path value can only be rebuilt while the structured target is intact.
   const pathLocked = !request.target;
 
   return (

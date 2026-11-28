@@ -1,59 +1,32 @@
 import type { ChatMessage, ProposedRequest } from "@/lib/types";
 
-/**
- * On-demand inspection of run responses. The full body of every executed request
- * already travels in the chat history; instead of dumping it into the prompt (and
- * blowing the context), we index it here and let the model search or page through
- * it via the queryResponse tool — so deep items in a long response stay reachable.
- */
-
 export interface StoredResponse {
-  /** Short, stable handle (e.g. `r7`) the model can pass to pin this exact run. */
   id: string;
-  /** Human label: `METHOD /path?query` — disambiguates near-identical requests. */
+
   label: string;
   status: number;
   body: unknown;
 }
 
-/**
- * The short, stable handle for a request part, derived from the part's unique
- * append-only counter so the id the user sees on a card matches the one the model
- * sees beside the result. Uniqueness comes straight from the part id's counter.
- */
 export function responseHandle(partId: string): string {
   const match = /(\d+)$/.exec(partId);
   return match ? `r${match[1]}` : `r${partId}`;
 }
 
-/**
- * The disambiguating label for a run: method + the request's real path AND query.
- * Unlike the bare path template, this separates `?q=cats` from `?q=dogs`, so two
- * calls to the same endpoint don't read as the same thing.
- */
 export function responseLabel(request: ProposedRequest): string {
   let pathQuery = request.url;
   try {
     const url = new URL(request.url);
     pathQuery = url.pathname + url.search;
-  } catch {
-    // Relative or malformed URL — fall back to it verbatim.
-  }
+  } catch {}
   return `${request.method} ${pathQuery}`;
 }
 
-/**
- * Index every run in history — one entry per executed request part, each carrying
- * its stable id. Nothing is collapsed here (so any historical run stays reachable
- * by id); retry-collapse happens at lookup time, where a `METHOD /path` query
- * resolves to the best run rather than an arbitrary one.
- */
 export function collectResponses(history: ChatMessage[]): StoredResponse[] {
   const out: StoredResponse[] = [];
   for (const message of history) {
     if (message.role !== "assistant") continue;
     for (const part of message.parts ?? []) {
-      // Media responses aren't queryable JSON, so skip them.
       if (part.type !== "request" || !part.result || part.result.media) continue;
       out.push({
         id: responseHandle(part.id),
@@ -66,17 +39,10 @@ export function collectResponses(history: ChatMessage[]): StoredResponse[] {
   return out;
 }
 
-/** True for a 2xx status. */
 function isOk(status: number): boolean {
   return status >= 200 && status < 300;
 }
 
-/**
- * Collapse retries: one entry per label, keeping the run the model should reason
- * over — the latest successful (2xx) run, or the latest run overall when none
- * succeeded. Input order is document order, so a later winner naturally replaces
- * an earlier one. This is what makes a re-run "overwrite" the old failed attempt.
- */
 function bestPerLabel(responses: StoredResponse[]): StoredResponse[] {
   const map = new Map<string, StoredResponse>();
   for (const response of responses) {
@@ -88,15 +54,12 @@ function bestPerLabel(responses: StoredResponse[]): StoredResponse[] {
   return [...map.values()];
 }
 
-/** Comparison operators for a structured filter predicate. */
 export type PredicateOp = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists" | "in";
 
-/** One structured filter over array items: `field <op> value`. */
 export interface Predicate {
-  /** Dot/bracket path within each item, e.g. `organization.name`. */
   field: string;
   op: PredicateOp;
-  /** The comparison operand; omitted for `exists`. */
+
   value?: unknown;
 }
 
@@ -106,23 +69,22 @@ export interface InspectArgs {
   path?: string;
   offset?: number;
   limit?: number;
-  /** Project only these dot-paths from each item (a compact subset, not whole objects). */
+
   fields?: string[];
-  /** Structured predicates over array items, ANDed together. */
+
   where?: Predicate[];
-  /** Dot-path to sort array items by before paging. */
+
   sort?: string;
   order?: "asc" | "desc";
-  /** Return only the count of matching items, not the items. */
+
   count?: boolean;
-  /** Return counts of matching items grouped by this dot-path's value. */
+
   groupBy?: string;
 }
 
 const MAX_CHARS = 6000;
 const NOT_FOUND = Symbol("not-found");
 
-/** Cap a value's serialized size so one tool call can't flood the context. */
 function bounded(value: unknown, max = MAX_CHARS): unknown {
   const serialized = JSON.stringify(value) ?? "null";
   if (serialized.length <= max) return value;
@@ -134,7 +96,6 @@ function bounded(value: unknown, max = MAX_CHARS): unknown {
   };
 }
 
-/** Walk a dot/bracket path like `data.items[2].name` into a value. */
 function navigate(data: unknown, path: string): unknown | typeof NOT_FOUND {
   const tokens = path
     .replace(/\[(\d+)\]/g, ".$1")
@@ -150,7 +111,6 @@ function navigate(data: unknown, path: string): unknown | typeof NOT_FOUND {
   return current;
 }
 
-/** Paths inside an object whose key or primitive value contains the term. */
 function searchObject(root: unknown, term: string, max: number) {
   const out: { path: string; value: unknown }[] = [];
   const walk = (node: unknown, path: string) => {
@@ -182,19 +142,16 @@ function searchObject(root: unknown, term: string, max: number) {
   return out;
 }
 
-/** Read the value at a dot/bracket path within an item; undefined when absent. */
 function valueAt(item: unknown, path: string): unknown {
   const result = navigate(item, path);
   return result === NOT_FOUND ? undefined : result;
 }
 
-/** Numeric compare when both sides are numbers, else a locale string compare. */
 function compareValues(a: unknown, b: unknown): number {
   if (typeof a === "number" && typeof b === "number") return a - b;
   return String(a).localeCompare(String(b));
 }
 
-/** Equality that tolerates scalar type drift (the model may send `"200"` for `200`). */
 function looseEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   const scalar = (v: unknown) =>
@@ -202,7 +159,6 @@ function looseEqual(a: unknown, b: unknown): boolean {
   return scalar(a) && scalar(b) && String(a) === String(b);
 }
 
-/** Evaluate one predicate against an item. An unknown op never matches. */
 function matchesPredicate(item: unknown, { field, op, value }: Predicate): boolean {
   const actual = valueAt(item, field);
   switch (op) {
@@ -231,13 +187,11 @@ function matchesPredicate(item: unknown, { field, op, value }: Predicate): boole
   }
 }
 
-/** Keep items satisfying every predicate (ANDed). */
 function applyWhere(items: unknown[], where: Predicate[]): unknown[] {
   if (where.length === 0) return items;
   return items.filter((item) => where.every((p) => matchesPredicate(item, p)));
 }
 
-/** Sort by a dot-path: numbers numerically, else by string; undefined sorts last. */
 function applySort(items: unknown[], key: string, order: "asc" | "desc"): unknown[] {
   const dir = order === "desc" ? -1 : 1;
   return [...items].sort((a, b) => {
@@ -250,7 +204,6 @@ function applySort(items: unknown[], key: string, order: "asc" | "desc"): unknow
   });
 }
 
-/** Count items grouped by a dot-path's stringified value. */
 function groupCounts(items: unknown[], key: string): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const item of items) {
@@ -261,7 +214,6 @@ function groupCounts(items: unknown[], key: string): Record<string, number> {
   return counts;
 }
 
-/** Project an object down to the requested dot-paths (keyed by the path as given). */
 function projectItem(item: unknown, fields: string[]): unknown {
   if (!item || typeof item !== "object") return item;
   const out: Record<string, unknown> = {};
@@ -272,11 +224,6 @@ function projectItem(item: unknown, fields: string[]): unknown {
   return out;
 }
 
-/**
- * A compact structural summary — top-level type, array length, and the keys of a
- * sample element — so the model can author a precise fields/where query in ONE
- * shot instead of probing or paging. Cheap enough to attach to every result.
- */
 export function shapeOf(value: unknown): unknown {
   if (Array.isArray(value)) {
     const sample = value.find((v) => v && typeof v === "object" && !Array.isArray(v));
@@ -292,12 +239,6 @@ export function shapeOf(value: unknown): unknown {
   return { type: value === null ? "null" : typeof value };
 }
 
-/**
- * Locate a response. An exact id (e.g. `r7`) pins that precise run — the only way
- * to reach a superseded attempt. Otherwise the term is treated as a label and
- * resolved against the best run per label (latest success), so a `METHOD /path`
- * query lands on the run worth reading, not an arbitrary retry.
- */
 function findResponse(responses: StoredResponse[], endpoint: string): StoredResponse | undefined {
   const norm = endpoint.trim().replace(/^#/, "").toLowerCase();
   const byId = responses.find((r) => r.id.toLowerCase() === norm);
@@ -310,12 +251,6 @@ function findResponse(responses: StoredResponse[], endpoint: string): StoredResp
   );
 }
 
-/**
- * Answer a queryResponse tool call. Resolves the run, drills to `path`, then runs
- * the pipeline server-side — filter (where) → search → aggregate (count/groupBy)
- * or sort → project (fields) → page — returning only the distilled result plus a
- * `shape` hint, so the model spends tokens on the answer, not the raw body.
- */
 export function inspectResponse(responses: StoredResponse[], args: InspectArgs): unknown {
   if (responses.length === 0) {
     return {
@@ -327,8 +262,6 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
     .map((r) => `${r.id} (${r.label})`)
     .join(", ");
 
-  // The model sometimes calls this without an endpoint. Don't crash on it —
-  // point it at what's actually inspectable.
   const endpoint = typeof args.endpoint === "string" ? args.endpoint.trim() : "";
   if (!endpoint) {
     return {
@@ -364,7 +297,6 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
     : [];
 
   if (Array.isArray(data)) {
-    // Narrow first — structured predicates, then a substring pass — both ANDed.
     let items: unknown[] = data;
     if (args.where && args.where.length > 0) items = applyWhere(items, args.where);
     if (args.search) {
@@ -373,7 +305,6 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
     }
     const matched = items.length;
 
-    // Aggregations return a tiny result — the whole point of not paging.
     if (args.count) return { found: true, total: data.length, matched };
     if (args.groupBy) {
       return {
@@ -399,7 +330,6 @@ export function inspectResponse(responses: StoredResponse[], args: InspectArgs):
     };
   }
 
-  // Object / primitive body.
   if (args.search) {
     const hits = searchObject(data, args.search.toLowerCase(), limit);
     return { found: true, matched: hits.length, results: bounded(hits) };

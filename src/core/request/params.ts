@@ -1,11 +1,9 @@
 import type { Parameter, ProposedRequest, RequestTarget } from "@/lib/types";
 
-/** Stable key for a parameter's value in the `paramValues` map. */
 export function paramKey(param: Parameter): string {
   return `${param.location}:${param.name}`;
 }
 
-/** A runnable placeholder value for a parameter, based on its declared type. */
 function placeholderForType(type: string): string {
   if (type === "integer" || type === "number") return "1";
   if (type === "boolean") return "true";
@@ -16,7 +14,6 @@ function pathPlaceholder(name: string): string {
   return name.toLowerCase().includes("name") ? "ada" : "7";
 }
 
-/** Seed values: placeholders for path + required params, empty for optional ones. */
 export function initialParamValues(parameters: Parameter[]): Record<string, string> {
   const values: Record<string, string> = {};
   for (const param of parameters) {
@@ -26,7 +23,6 @@ export function initialParamValues(parameters: Parameter[]): Record<string, stri
   return values;
 }
 
-/** Render a URL from a base + path template, substituting path/query param values. */
 export function renderUrl(
   target: RequestTarget,
   parameters: Parameter[],
@@ -52,7 +48,6 @@ export function renderUrl(
   return `${base}${path}${search ? `?${search}` : ""}`;
 }
 
-/** Set/clear query params on an existing concrete URL (used when there's no target). */
 function applyQueryToUrl(
   rawUrl: string,
   parameters: Parameter[],
@@ -72,11 +67,10 @@ function applyQueryToUrl(
     }
     return url.toString();
   } catch {
-    return rawUrl; // relative/invalid URL — leave untouched
+    return rawUrl;
   }
 }
 
-/** Merge extra name=value pairs into an existing `Cookie` header string. */
 export function mergeCookie(
   existing: string | undefined,
   extra: Record<string, string>
@@ -88,7 +82,6 @@ export function mergeCookie(
   return parts.length > 0 ? parts.join("; ") : undefined;
 }
 
-/** Serialize cookie-location params into a single `Cookie` header value. */
 export function cookieHeader(
   parameters: Parameter[],
   values: Record<string, string>
@@ -102,15 +95,13 @@ export function cookieHeader(
   return parts.length > 0 ? parts.join("; ") : undefined;
 }
 
-/** Rebuild a request's `url`, header params, and cookies from edited values. */
 export function applyParamValues(
   request: ProposedRequest,
   values: Record<string, string>
 ): ProposedRequest {
   const parameters = request.parameters ?? [];
   const headers = { ...request.headers };
-  // Auth from the active security option folds into the URL query and Cookie
-  // header alongside the spec's own params (its headers are already set).
+
   const auth = request.authOptions?.[request.authChoice ?? 0];
   const authQuery = auth?.query ?? {};
   const authCookies = auth?.cookies ?? {};
@@ -122,8 +113,6 @@ export function applyParamValues(
     else headers[param.name] = value;
   }
 
-  // Cookie params + auth cookies fold into one `Cookie` header — only touch it
-  // when there's something to set, so a manual Cookie header is left alone.
   if (parameters.some((p) => p.location === "cookie") || Object.keys(authCookies).length > 0) {
     const cookie = mergeCookie(cookieHeader(parameters, values), authCookies);
     if (cookie) headers.Cookie = cookie;
@@ -136,10 +125,6 @@ export function applyParamValues(
   return { ...request, url, headers, paramValues: values };
 }
 
-/**
- * Validate a value against its parameter's declared type. Returns an error
- * message, or null when valid. Optional-and-empty is always valid.
- */
 export function validateParamValue(param: Parameter, value: string): string | null {
   const trimmed = value.trim();
   if (trimmed === "") return param.required ? "Required." : null;

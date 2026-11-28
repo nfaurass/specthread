@@ -42,7 +42,7 @@ export function ProvidersSection() {
       setCheck(p.id, { status: "done", ok: false, message: "Add an API key first." });
       return;
     }
-    // Test with the active model if it belongs to this provider, else its first model.
+
     const model =
       settings.models.find((m) => m.id === settings.activeModelId && m.provider === p.id) ??
       settings.models.find((m) => m.provider === p.id);
@@ -151,7 +151,6 @@ export function ProvidersSection() {
   );
 }
 
-/** The result line under a provider row after a connectivity Test. */
 function ProviderCheckResult({ check }: { check: ProviderCheck }) {
   const ok = check.ok === true;
   return (
@@ -206,9 +205,6 @@ export function ModelsSection() {
       </div>
       {models.map((m, i) => (
         <div
-          // Index key is intentional: model id is user-editable, so keying on it
-          // would remount the row (and drop focus) on every keystroke.
-          // biome-ignore lint/suspicious/noArrayIndexKey: controlled add/remove-only rows
           key={i}
           className="grid grid-cols-[2rem_1fr_12rem_9rem_2rem] items-center gap-2 px-4 py-3"
         >

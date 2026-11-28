@@ -7,11 +7,10 @@ interface CopyButtonProps {
   value: string;
   className?: string;
   label?: string;
-  /** Drop the border/background — for sitting inline next to other content. */
+
   bare?: boolean;
 }
 
-/** Small icon button that copies `value` and briefly confirms with a check. */
 export function CopyButton({
   value,
   className = "",
@@ -25,9 +24,7 @@ export function CopyButton({
       await navigator.clipboard.writeText(value);
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
-    } catch {
-      /* clipboard unavailable — nothing useful to do */
-    }
+    } catch {}
   }
 
   const chrome = bare

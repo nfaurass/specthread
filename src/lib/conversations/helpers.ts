@@ -1,23 +1,15 @@
 import type { StoredConversation } from "./types";
 
-/** A collision-resistant id for a new conversation. */
 function newConversationId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** A fresh, empty conversation for a spec. */
 export function makeConversation(specKey: string, label: string): StoredConversation {
   const now = Date.now();
   return { id: newConversationId(), specKey, label, messages: [], createdAt: now, updatedAt: now };
 }
 
-/**
- * Keep at most `keepPerSpec` non-empty conversations per spec (newest by
- * `updatedAt`). Empty drafts and the protected (active) conversation are always
- * kept so the user never loses what's in front of them. `keepPerSpec` is clamped
- * to at least 1. Pure — returns a filtered list, preserving input order.
- */
 export function enforceRetention(
   list: StoredConversation[],
   keepPerSpec: number,
@@ -38,7 +30,7 @@ export function enforceRetention(
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, keep);
     for (const c of newest) survivors.add(c.id);
-    // Never drop an empty draft or the active conversation.
+
     for (const c of arr) {
       if (c.messages.length === 0 || c.id === protectId) survivors.add(c.id);
     }
@@ -48,7 +40,6 @@ export function enforceRetention(
   return filtered.length === list.length ? list : filtered;
 }
 
-/** The oldest conversation eligible to be shed under storage pressure, if any. */
 export function oldestEvictable(
   list: StoredConversation[],
   protectId: string | null
@@ -61,7 +52,6 @@ export function oldestEvictable(
   return oldest;
 }
 
-/** Relative "time ago", falling back to a date past a week. */
 export function relativeTime(ts: number): string {
   const minutes = Math.floor((Date.now() - ts) / 60000);
   if (minutes < 1) return "just now";
@@ -73,7 +63,6 @@ export function relativeTime(ts: number): string {
   return new Date(ts).toLocaleDateString();
 }
 
-/** A short human title for a conversation — its first user message, or a default. */
 export function conversationTitle(conversation: StoredConversation): string {
   const firstUser = conversation.messages.find((m) => m.role === "user");
   const text = firstUser?.text.trim();

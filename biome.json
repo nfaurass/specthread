@@ -33,6 +33,30 @@
       "react": "recommended"
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/app/layout.tsx"],
+      "linter": { "rules": { "security": { "noDangerouslySetInnerHtml": "off" } } }
+    },
+    {
+      "includes": ["src/components/chat/chat-composer.tsx"],
+      "linter": { "rules": { "correctness": { "useExhaustiveDependencies": "off" } } }
+    },
+    {
+      "includes": ["src/components/settings/sections.tsx"],
+      "linter": { "rules": { "suspicious": { "noArrayIndexKey": "off" } } }
+    },
+    {
+      "includes": ["src/components/chat/response-panel.tsx"],
+      "linter": {
+        "rules": { "performance": { "noImgElement": "off" }, "a11y": { "useMediaCaption": "off" } }
+      }
+    },
+    {
+      "includes": ["src/core/chat/http.ts"],
+      "linter": { "rules": { "suspicious": { "noAssignInExpressions": "off" } } }
+    }
+  ],
   "assist": {
     "actions": {
       "source": {

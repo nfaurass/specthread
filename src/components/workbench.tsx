@@ -23,7 +23,7 @@ import type { Endpoint, SchemaInfo } from "@/lib/types";
 export function Workbench() {
   const { settings } = useSettings();
   const spec = useSpec();
-  // Read the latest spec inside the stable reference handler without re-creating it.
+
   const specRef = useRef(spec);
   specRef.current = spec;
   const [sidebarFocus, setSidebarFocus] = useState<SidebarFocus | null>(null);
@@ -34,15 +34,13 @@ export function Workbench() {
     [settings, spec.baseUrl, spec.meta]
   );
   const executionPolicy = useMemo(() => executionPolicyFromSettings(settings), [settings]);
-  // A conversation can only start once a model is actually runnable (keyed provider).
+
   const chatConfig = useMemo(() => chatConfigFromSettings(settings), [settings]);
   const modelReady = chatConfig !== null;
   const canChat = spec.hasSpec && modelReady;
 
   const schemas = useMemo(() => spec.meta?.schemas ?? [], [spec.meta]);
 
-  // Conversations are keyed to the loaded spec: opening a spec resumes its most
-  // recent chat, or starts fresh. Persistence + retention are governed by settings.
   const specKey = useMemo(
     () => (spec.hasSpec ? computeSpecKey(spec.input, spec.meta) : ""),
     [spec.hasSpec, spec.input, spec.meta]
@@ -65,23 +63,16 @@ export function Workbench() {
   });
   const metrics = useMemo(() => computeConversationMetrics(chat.messages), [chat.messages]);
 
-  // Remember each loaded spec's source so its conversations can be reopened later
-  // from the home page, without reloading the spec by hand.
   const { recordSpec } = convo;
   useEffect(() => {
     if (specKey && spec.input.trim()) recordSpec(specKey, spec.input, specLabelValue);
   }, [specKey, spec.input, specLabelValue, recordSpec]);
 
-  // Saved conversations that can be reopened from the home page: they have messages
-  // and their spec's source is known, so opening them can reload the spec.
   const landingConversations = useMemo(() => {
     const openable = new Set(convo.specs.map((s) => s.key));
     return convo.conversations.filter((c) => c.messages.length > 0 && openable.has(c.specKey));
   }, [convo.conversations, convo.specs]);
 
-  // Open a saved conversation from the picker: make it active, then load its spec.
-  // The chat only shows once the spec is ready (see ChatPane), so the two land
-  // together; the spec-binding effect keeps this conversation active on load.
   const handleOpenConversation = (conversation: StoredConversation) => {
     convo.selectConversation(conversation.id);
     if (specKey === conversation.specKey && spec.hasSpec) return;
@@ -92,7 +83,6 @@ export function Workbench() {
     }
   };
 
-  // Start a fresh conversation for a spec from the picker, loading that spec.
   const handleNewConversationForSpec = (key: string, label: string) => {
     convo.newConversationForSpec(key, label);
     if (specKey === key && spec.hasSpec) return;
@@ -103,13 +93,10 @@ export function Workbench() {
     }
   };
 
-  // "New chat" (header): a fresh conversation with the spec already open — no reload.
   const handleNewChat = () => {
     if (specKey) convo.newConversationForSpec(specKey, specLabelValue);
   };
 
-  // "Home" (header): unload the spec and drop back to the home page, where the
-  // conversation picker and the loader live. In-place, no full reload.
   const handleHome = () => {
     convo.deselect();
     spec.reset();
@@ -126,7 +113,7 @@ export function Workbench() {
   const handleSelectEndpoint = useCallback(
     (endpoint: Endpoint) => {
       setSelectedId(endpoint.id);
-      // Insert the endpoint as a reference chip at the caret, not raw seed text.
+
       composerRef.current?.insertReference(endpoint);
     },
     [setSelectedId]
@@ -135,9 +122,6 @@ export function Workbench() {
     composerRef.current?.insertSchemaReference(schema);
   }, []);
 
-  // A reference chip in a message was clicked: reveal that endpoint/schema in the
-  // sidebar (switch tab, expand its group, scroll + flash it). Stable across
-  // renders — it reads the current spec via a ref — so message memoization holds.
   const handleReference = useCallback((ref: ReferenceClick) => {
     const s = specRef.current;
     if (ref.kind === "endpoint") {

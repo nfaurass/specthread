@@ -1,15 +1,10 @@
 import type { ChatMessage, ConversationMetrics } from "./types";
 
-/**
- * Rough token estimate (~4 chars/token). Not exact — good enough for a live
- * counter until a real tokenizer runs server-side.
- */
 export function estimateTokens(text: string): number {
   if (!text) return 0;
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
-/** Derive conversation-wide metrics from the message list. Pure + memo-friendly. */
 export function computeConversationMetrics(messages: ChatMessage[]): ConversationMetrics {
   let userMessages = 0;
   let assistantMessages = 0;
@@ -34,7 +29,7 @@ export function computeConversationMetrics(messages: ChatMessage[]): Conversatio
           estCompletionTokens += estimateTokens(part.text);
           continue;
         }
-        // Lookups are a UI affordance, not a proposed request — don't count them.
+
         if (part.type === "lookups") continue;
         proposedRequests += 1;
         if (part.result) {
@@ -51,7 +46,6 @@ export function computeConversationMetrics(messages: ChatMessage[]): Conversatio
     }
   }
 
-  // Prefer real provider usage (what you're actually billed) once available.
   const promptTokens = hasRealUsage ? realPromptTokens : estPromptTokens;
   const completionTokens = hasRealUsage ? realCompletionTokens : estCompletionTokens;
 
@@ -79,7 +73,6 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-/** Compact token display, e.g. 1234 → "1.2k". */
 export function formatCount(n: number): string {
   if (n < 1000) return `${n}`;
   return `${(n / 1000).toFixed(1)}k`;

@@ -19,17 +19,8 @@ interface ChatPayload {
   config: ChatConfig;
 }
 
-// The model routinely sends numeric/boolean values for query/path/header slots
-// (e.g. page_size: 50). Coerce them to strings at the boundary so a type mismatch
-// never rejects the tool call — that rejection is what made the model narrate a
-// doomed "retrying…" and leave the turn looking cut off. The builder stringifies
-// too, so this is belt-and-suspenders that also keeps the schema honest.
 const scalarValue = z.union([z.string(), z.number(), z.boolean()]).transform(String);
 
-// Intentionally has NO execute: a tool call without an executor ends the turn,
-// which is our natural stop signal. The model can still emit SEVERAL of these in
-// one final message (interleaved with text) to propose multiple requests — they
-// all surface — but once it proposes, the turn is over, so it can't loop.
 const proposeRequestTool = tool({
   description:
     "Propose one concrete HTTP request for the user to review and run. This never executes — the user confirms and runs it. To propose several requests, emit multiple proposeRequest calls in the SAME reply (each preceded by a short line of text). Do not wait for one before adding the next.",
@@ -48,9 +39,6 @@ const proposeRequestTool = tool({
   })
 });
 
-// Turn a finish reason into a user-facing note, or null when the turn ended
-// cleanly ("stop" for a normal answer, "tool-calls" when a request was proposed).
-// "error" is skipped here — an error part is already emitted inside the loop.
 function describeCutoff(reason: string): string | null {
   switch (reason) {
     case "length":
@@ -87,8 +75,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Couldn't initialize the selected provider." }, { status: 400 });
   }
 
-  // On-demand schema lookup: the model pulls an endpoint's exact parameters and
-  // example body only when it needs them, instead of us shipping every schema.
   const getEndpointDetails = tool({
     description:
       "Fetch the exact parameters and an example request body for one endpoint from the loaded spec. Call this before proposing a request so the body uses the correct fields.",
@@ -115,8 +101,6 @@ export async function POST(request: Request): Promise<Response> {
     }
   });
 
-  // On-demand schema lookup: the model pulls a named object's shape (an example
-  // instance) only when it needs it, mirroring getEndpointDetails.
   const getSchemaDetails = tool({
     description:
       "Fetch the shape (an example instance) of one named schema/object from the loaded spec. Call this when you need a schema's fields to explain it or build a request body.",
@@ -135,9 +119,6 @@ export async function POST(request: Request): Promise<Response> {
     }
   });
 
-  // On-demand response inspection: the conversation only carries a truncated
-  // preview of each run's body, so the model reads deeper via this tool (which
-  // searches / pages the full body that already rides along in the history).
   const responses = collectResponses(history);
   const queryResponse = tool({
     description:
@@ -226,18 +207,12 @@ export async function POST(request: Request): Promise<Response> {
             queryResponse,
             proposeRequest: proposeRequestTool
           },
-          // Multi-step covers the mandatory silent lookup phase (getEndpointDetails
-          // / getSchemaDetails have executors). Headroom so several required
-          // lookups can't exhaust the budget before the model proposes; the turn
-          // still ends the moment it emits a proposeRequest or a text-only step.
+
           stopWhen: stepCountIs(16),
           temperature: config.temperature,
           maxOutputTokens: config.maxTokens
         });
 
-        // Read the full stream so tool calls interleave with text in order: a
-        // getEndpointDetails call flushes any preceding text into "reasoning";
-        // a proposeRequest call surfaces the request; everything else is answer.
         for await (const part of result.fullStream) {
           if (part.type === "text-delta") {
             emit({ type: "text", delta: part.text });
@@ -282,11 +257,6 @@ export async function POST(request: Request): Promise<Response> {
           }
         }
 
-        // How did the turn actually end? A clean answer finishes with "stop";
-        // proposing a request finishes with "tool-calls". Anything else means the
-        // reply was cut short — most often "length" (hit the output-token cap,
-        // which hidden reasoning tokens can exhaust even on a short answer). We
-        // surface it so a truncated message reads as truncated, not as complete.
         const finishReason = await result.finishReason;
         const cutoff = describeCutoff(finishReason);
         if (cutoff) emit({ type: "error", message: cutoff, source: "cutoff" });

@@ -3,7 +3,6 @@ import { SpecLoadError, specParser, toSpecMeta } from "@/core";
 import { loadPreferences, savePreferences } from "@/lib/storage";
 import type { Endpoint, SpecMeta } from "@/lib/types";
 
-/** Owns spec ingestion, the endpoint list, selection, and collapsed tag groups. */
 export function useSpec() {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [meta, setMeta] = useState<SpecMeta | null>(null);
@@ -12,7 +11,7 @@ export function useSpec() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsedTags, setCollapsedTags] = useState<string[]>([]);
-  /** Active base URL — a spec server or a user override. Empty until a spec loads. */
+
   const [baseUrl, setBaseUrl] = useState("");
 
   useEffect(() => {
@@ -42,7 +41,6 @@ export function useSpec() {
     }
   }, []);
 
-  /** Unload the current spec and return to the loader, keeping the input for a quick swap. */
   const reset = useCallback(() => {
     setEndpoints([]);
     setMeta(null);

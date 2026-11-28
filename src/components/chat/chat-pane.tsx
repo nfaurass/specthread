@@ -19,7 +19,7 @@ interface ChatPaneProps {
   composerDisabled: boolean;
   composerPlaceholder: string;
   hasSpec: boolean;
-  /** A spec is currently being loaded (e.g. after opening a saved conversation). */
+
   specLoading: boolean;
   modelReady: boolean;
   composerRef: Ref<ComposerHandle>;
@@ -28,7 +28,7 @@ interface ChatPaneProps {
   onConfirm: (messageId: string, partId: string) => void;
   onEditRequest: (messageId: string, partId: string, request: ProposedRequest) => void;
   onReference: (ref: ReferenceClick) => void;
-  /** Openable conversations for the home-page picker (no spec loaded). */
+
   landingConversations: StoredConversation[];
   landingSpecs: SpecEntry[];
   onOpenConversation: (conversation: StoredConversation) => void;
@@ -60,7 +60,7 @@ export function ChatPane({
 }: ChatPaneProps) {
   const { settings } = useSettings();
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Stick to the bottom only while the user is already near it.
+
   const stickRef = useRef(true);
 
   function handleScroll() {
@@ -69,7 +69,6 @@ export function ChatPane({
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
 
-  // Instant scroll (no competing smooth animations on every streamed token).
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || messages.length === 0) return;
@@ -87,8 +86,6 @@ export function ChatPane({
         className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-12"
       >
         {!hasSpec ? (
-          // A conversation only appears once its spec has finished loading, so the
-          // two arrive together rather than showing a chat with no spec behind it.
           specLoading ? (
             <SpecLoading />
           ) : landingConversations.length > 0 ? (

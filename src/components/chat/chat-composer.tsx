@@ -31,10 +31,6 @@ interface ChatComposerProps {
 
 const MAX_HEIGHT = 200;
 
-// Identical typography for the textarea and its highlight backdrop so glyphs
-// line up exactly — any drift here would misalign the reference pills. Pills
-// only change color/background (never weight/size/padding), which keeps every
-// character the same width as in the textarea underneath.
 const TYPO = "px-1 py-1 font-sans text-sm leading-relaxed whitespace-pre-wrap break-words";
 
 export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(function ChatComposer(
@@ -47,7 +43,6 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
   const pendingCaret = useRef<number | null>(null);
 
   useImperativeHandle(ref, () => {
-    // Insert a token at the caret, padded so it never glues onto adjacent text.
     const insertToken = (token: string) => {
       const el = textareaRef.current;
       if (!el) return;
@@ -68,9 +63,6 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
     };
   }, [onChange]);
 
-  // Auto-grow, restore the caret after a programmatic insert, and keep the
-  // backdrop scrolled in step with the textarea.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: value is the trigger for all of this
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -96,7 +88,6 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
   const canSend = !disabled && value.trim().length > 0;
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    // Backspace at the end of a token removes the whole token, so it feels atomic.
     if (e.key === "Backspace") {
       const el = textareaRef.current;
       if (el && el.selectionStart === el.selectionEnd) {
@@ -164,7 +155,6 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
   );
 });
 
-/** The painted layer behind the textarea: plain text plus colored reference pills. */
 function Highlighted({ value }: { value: string }) {
   let offset = 0;
   return (
@@ -184,7 +174,7 @@ function Highlighted({ value }: { value: string }) {
           </span>
         );
       })}
-      {/* Trailing zero-width space keeps a final blank line aligned. */}
+
       {String.fromCharCode(0x200b)}
     </>
   );

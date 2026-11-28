@@ -6,10 +6,6 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Popover } from "@/components/ui/popover";
 import type { SpecMeta } from "@/lib/types";
 
-/**
- * On-demand spec metadata that would otherwise crowd the bar: the source URL,
- * the long description, and contact/license/terms. (Schemas live in the sidebar.)
- */
 export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: string }) {
   const hasInfo = Boolean(meta.description || meta.contact || meta.license || meta.termsOfService);
 

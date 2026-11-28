@@ -3,11 +3,6 @@ import { buildResult, serializeBody } from "@/core/execution/wire";
 import { isPrivateHost } from "@/lib/server/net";
 import type { ProposedRequest } from "@/lib/types";
 
-/**
- * CORS/SSRF-guarded proxy the browser executor falls back to when it can't fire
- * a request directly. Enforces the caller's ExecutionPolicy server-side.
- */
-
 const DEFAULT_POLICY: ExecutionPolicy = {
   timeoutMs: 8000,
   maxResponseKb: 2048,
@@ -47,8 +42,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const res = await fetch(target, {
       method: req.method,
-      // Some hosts (bot protection / CDNs) drop connections with no User-Agent;
-      // provide a default the request can still override.
+
       headers: { "user-agent": "specthread/1.0 (+https://specthread.app)", ...req.headers },
       body: serializeBody(req),
       signal: controller.signal,
@@ -62,11 +56,10 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-/** Surface the underlying reason a proxied fetch failed, not just a generic string. */
 function describeFetchError(err: unknown): string {
   if (!(err instanceof Error)) return "Upstream request failed.";
   if (err.name === "AbortError") return "Request timed out.";
-  // undici wraps the real reason (DNS/TLS/connection) in `err.cause`.
+
   const cause = (err as { cause?: unknown }).cause;
   const detail =
     cause instanceof Error ? cause.message : typeof cause === "string" ? cause : err.message;

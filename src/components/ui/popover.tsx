@@ -4,18 +4,16 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { useClickOutside } from "@/lib/hooks/use-click-outside";
 
 interface PopoverProps {
-  /** Render the trigger; call `toggle` to open/close. */
   renderTrigger: (state: { open: boolean; toggle: () => void }) => ReactNode;
   children: ReactNode;
-  /** Open above or below the trigger. */
+
   side?: "top" | "bottom";
-  /** Align the panel's left or right edge to the trigger. */
+
   align?: "start" | "end";
-  /** Extra panel classes (e.g. width). */
+
   className?: string;
 }
 
-/** Anchored floating panel with outside-click / Escape dismissal. */
 export function Popover({
   renderTrigger,
   children,

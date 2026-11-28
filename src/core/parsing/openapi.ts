@@ -15,16 +15,9 @@ import type {
 } from "@/lib/types";
 import { SpecLoadError } from "./contract";
 
-/**
- * A real (dependency-light) OpenAPI 3.x / Swagger 2.0 reader: parse JSON or
- * YAML, resolve local `$ref`s, and flatten operations into the app's domain
- * types. Isomorphic — safe to run in the browser or in a route handler.
- */
-
 type Obj = Record<string, unknown>;
 const PARAM_LOCATIONS: readonly ParameterLocation[] = ["path", "query", "header", "cookie"];
-// The operation keys OpenAPI defines on a path item (trace is parsed but not
-// sendable, so it's excluded); WebDAV verbs aren't OpenAPI operations.
+
 const OPERATION_METHODS = new Set(["get", "put", "post", "delete", "options", "head", "patch"]);
 
 function isObject(value: unknown): value is Obj {
@@ -40,7 +33,6 @@ function asRecord(value: unknown): Obj {
   return isObject(value) ? value : {};
 }
 
-/** Resolve a local JSON-pointer ref ("#/a/b"); returns undefined for external refs. */
 function resolveRef(root: Obj, ref: string): unknown {
   if (!ref.startsWith("#/")) return undefined;
   const parts = ref
@@ -55,7 +47,6 @@ function resolveRef(root: Obj, ref: string): unknown {
   return node;
 }
 
-/** Follow a chain of `$ref`s to the concrete node, guarding against cycles. */
 function deref(root: Obj, node: unknown): unknown {
   let current = node;
   const seen = new Set<string>();
@@ -87,10 +78,6 @@ function parseDocument(text: string): Obj {
   return doc;
 }
 
-/**
- * @param sourceUrl - The URL the spec was fetched from, used to resolve relative
- *   server URLs (e.g. `/api/v3`) into absolute, runnable ones.
- */
 export function parseSpecDocument(text: string, sourceUrl?: string): SpecSummary {
   const doc = parseDocument(text);
   const openapiVersion = asString(doc.openapi) ?? asString(doc.swagger);
@@ -122,11 +109,6 @@ export function parseSpecDocument(text: string, sourceUrl?: string): SpecSummary
   };
 }
 
-/**
- * Read `components.securitySchemes` (v3) / `securityDefinitions` (v2) into a flat
- * catalog. Swagger 2.0's `basic` type is normalized to http/basic so downstream
- * auth handling is uniform across versions.
- */
 function parseSecuritySchemes(doc: Obj, isV2: boolean): SecurityScheme[] {
   const raw = isV2
     ? asRecord(doc.securityDefinitions)
@@ -155,13 +137,11 @@ function parseSecuritySchemes(doc: Obj, isV2: boolean): SecurityScheme[] {
   });
 }
 
-/** Normalize a `security` block into an OR-list of AND-lists of scheme keys. */
 function parseSecurity(value: unknown): string[][] | undefined {
   if (!Array.isArray(value)) return undefined;
   return value.map((requirement) => Object.keys(asRecord(requirement)));
 }
 
-/** Resolve a possibly-relative URL against the spec's source URL. */
 function absolutize(url: string, sourceUrl: string | undefined): string {
   if (/^https?:\/\//i.test(url)) return url;
   if (!sourceUrl) return url;
@@ -191,14 +171,11 @@ function parseLicense(value: unknown): SpecLicense | undefined {
 function parseServers(doc: Obj, isV2: boolean, sourceUrl?: string): ServerInfo[] {
   const servers = collectServers(doc, isV2, sourceUrl);
   if (servers.length > 0) return servers;
-  // Nothing usable declared — fall back to the spec's own origin when known
-  // (the OpenAPI default when `servers` is omitted).
+
   if (sourceUrl) {
     try {
       return [{ url: new URL(sourceUrl).origin }];
-    } catch {
-      // sourceUrl wasn't a valid absolute URL — leave empty.
-    }
+    } catch {}
   }
   return [];
 }
@@ -214,7 +191,7 @@ function collectServers(doc: Obj, isV2: boolean, sourceUrl?: string): ServerInfo
       const list = schemes.length > 0 ? schemes : ["https"];
       return list.map((scheme) => ({ url: `${scheme}://${host}${basePath}` }));
     }
-    // Swagger 2.0 with no host is served relative to its own origin.
+
     return sourceUrl ? [{ url: absolutize(basePath || "/", sourceUrl) }] : [];
   }
   return asArray(doc.servers).flatMap((s) => {
@@ -234,21 +211,14 @@ function parseTags(value: unknown): TagInfo[] {
   });
 }
 
-/** Where named schemas live in the document, by spec version. */
 const SCHEMA_REF_PREFIX = { v3: "#/components/schemas/", v2: "#/definitions/" } as const;
 
-/** The schema name a `$ref` points at, or undefined if it isn't a named-schema ref. */
 function schemaNameFromRef(ref: string, isV2: boolean): string | undefined {
   const prefix = isV2 ? SCHEMA_REF_PREFIX.v2 : SCHEMA_REF_PREFIX.v3;
   if (!ref.startsWith(prefix)) return undefined;
   return ref.slice(prefix.length).replace(/~1/g, "/").replace(/~0/g, "~");
 }
 
-/**
- * Walk any node (an operation, a parameter list, …) collecting every named
- * component schema it references — following each `$ref` into its target so
- * nested/transitive references are captured too. `visited` guards ref cycles.
- */
 function collectSchemaRefs(
   root: Obj,
   node: unknown,
@@ -302,10 +272,9 @@ function flattenEndpoints(
       const op = asRecord(rawOp);
       const method = methodKey.toUpperCase() as HttpMethod;
       const exampleBody = parseRequestBody(doc, op, isV2);
-      // Per-operation security overrides the global default (including `[]` = public).
+
       const security = parseSecurity(op.security) ?? globalSecurity;
 
-      // Named schemas this operation touches (body + params + responses).
       const schemaNames = new Set<string>();
       const visitedRefs = new Set<string>();
       collectSchemaRefs(doc, op, isV2, schemaNames, visitedRefs);
@@ -363,19 +332,9 @@ function parseRequestBody(root: Obj, op: Obj, isV2: boolean): unknown {
   return sampleFromSchema(root, json.schema, new Set());
 }
 
-// Hard limits on generated examples. The per-path `seen` set below only stops a
-// branch from re-entering the SAME $ref — it does NOT stop combinatorial blowup
-// across a web of DIFFERENT schemas that reference each other (a diamond expands
-// every shared node once per path). A densely cross-referential schema graph can
-// therefore expand into megabytes per example, bloating the payload we ship to the
-// chat route. Bound both nesting depth and total emitted nodes so any single
-// example stays small regardless of how tangled the schema is.
 const MAX_SAMPLE_DEPTH = 12;
 const MAX_SAMPLE_NODES = 800;
 
-/** Build a representative example instance from a schema (example/default aware).
- * `ctx` carries a shared node budget for one top-level example; `depth` bounds
- * nesting. Both stop pathological (mutually recursive) schemas from exploding. */
 function sampleFromSchema(
   root: Obj,
   schema: unknown,

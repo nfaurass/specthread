@@ -3,11 +3,6 @@ import type { ExecutionPolicy } from "../context";
 import type { Executor } from "./contract";
 import { buildResult, errorResult, serializeBody } from "./wire";
 
-/**
- * Real executor. Fires the request from the browser first; on a network/CORS
- * failure it falls back to the `/api/execute` proxy, which enforces the same
- * policy server-side. A genuine HTTP response (any status) is returned as-is.
- */
 export const httpExecutor: Executor = {
   async execute(request, policy) {
     const direct = await tryDirect(request, policy);
@@ -32,7 +27,6 @@ async function tryDirect(
     });
     return await buildResult(res, policy.maxResponseKb * 1024, startedAt);
   } catch {
-    // A timeout is a real outcome; anything else (CORS/network) falls back.
     if (controller.signal.aborted) return errorResult("Request timed out.", startedAt);
     return null;
   } finally {

@@ -1,5 +1,3 @@
-/** Shared error serialization for the chat + verify routes. */
-
 function safeJson(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2);
@@ -8,11 +6,6 @@ function safeJson(value: unknown): string {
   }
 }
 
-/**
- * Pull everything useful out of an error for the UI: a short message plus a full
- * detail blob (stack, cause, and any provider-specific fields the AI SDK attaches
- * — status code, response body, request URL). Nothing is swallowed.
- */
 export function serializeError(err: unknown): { message: string; detail: string } {
   if (err instanceof Error) {
     const detail: string[] = [err.stack ?? `${err.name}: ${err.message}`];
@@ -34,7 +27,6 @@ export function serializeError(err: unknown): { message: string; detail: string 
   return { message: typeof err === "string" ? err : "Unknown error", detail: safeJson(err) };
 }
 
-/** The HTTP status a provider error carries, if any (AI SDK attaches these). */
 export function statusOf(err: unknown): number | undefined {
   const e = err as Record<string, unknown> | null;
   if (!e) return undefined;

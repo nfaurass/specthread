@@ -10,7 +10,6 @@ interface ResponsePanelProps {
   result: ExecuteResult;
 }
 
-/** Content-only response view, embedded inside the request card's Response tab. */
 export function ResponsePanel({ result }: ResponsePanelProps) {
   const ok = result.status >= 200 && result.status < 300;
   const [pretty, setPretty] = useState(true);
@@ -57,7 +56,6 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
   );
 }
 
-/** Render a binary/media response: images/audio/video/pdf inline, anything else as a download. */
 function MediaView({ media }: { media: ResponseMedia }) {
   if (media.truncated || !media.dataUrl) {
     return (
@@ -72,19 +70,14 @@ function MediaView({ media }: { media: ResponseMedia }) {
     <div className="flex flex-col gap-3 border-t border-line bg-surface-sunken p-3">
       <div className="flex justify-center">
         {media.kind === "image" && (
-          // biome-ignore lint/performance/noImgElement: raw API bytes as a data URL — next/image can't optimize these
           <img
             src={media.dataUrl}
             alt={media.filename ?? "Response image"}
             className="max-h-72 max-w-full rounded-md border border-line object-contain"
           />
         )}
-        {media.kind === "audio" && (
-          // biome-ignore lint/a11y/useMediaCaption: arbitrary API response has no caption track
-          <audio controls src={media.dataUrl} className="w-full" />
-        )}
+        {media.kind === "audio" && <audio controls src={media.dataUrl} className="w-full" />}
         {media.kind === "video" && (
-          // biome-ignore lint/a11y/useMediaCaption: arbitrary API response has no caption track
           <video controls src={media.dataUrl} className="max-h-72 max-w-full rounded-md" />
         )}
         {media.kind === "pdf" && (
@@ -112,7 +105,6 @@ function MediaView({ media }: { media: ResponseMedia }) {
   );
 }
 
-/** Parse text into an object/array if it looks like JSON; otherwise undefined. */
 function tryParseObject(text: string): unknown {
   const trimmed = text.trim();
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return undefined;
@@ -123,7 +115,6 @@ function tryParseObject(text: string): unknown {
   }
 }
 
-/** True when a body can meaningfully switch between pretty and raw. */
 function canPrettify(body: unknown): boolean {
   if (body === null || body === undefined) return false;
   if (typeof body === "string") return tryParseObject(body) !== undefined;

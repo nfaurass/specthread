@@ -7,10 +7,6 @@ import { Popover } from "@/components/ui/popover";
 import { useSettings } from "@/lib/settings/context";
 import { activeModel, usableModels } from "@/lib/settings/models";
 
-/**
- * Model picker shown under the composer. It only offers models whose provider
- * has an API key configured — anything else can't actually run, so it's hidden.
- */
 export function ProviderSettings() {
   const { settings, patch } = useSettings();
 

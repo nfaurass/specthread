@@ -18,39 +18,31 @@ const EMPTY: ChatMessage[] = [];
 const PERSIST_DEBOUNCE_MS = 400;
 
 interface UseConversationsParams {
-  /** Identity of the loaded spec; empty string when no spec is loaded. */
   specKey: string;
   specLabel: string;
-  /** Persist to storage (false = session-only, still switchable in memory). */
+
   enabled: boolean;
   keepPerSpec: number;
 }
 
 export interface UseConversations {
-  /** Messages of the active conversation — drives `useChat`. */
   messages: ChatMessage[];
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
-  /** Every stored conversation (all specs); filter by spec in the UI. */
+
   conversations: StoredConversation[];
-  /** Known specs, so a saved conversation can reload its spec on open. */
+
   specs: SpecEntry[];
   activeId: string | null;
-  /** Start (or reuse an empty) conversation for a given spec and make it active. */
+
   newConversationForSpec: (specKey: string, label: string) => void;
   selectConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
-  /** Clear the active conversation (used when returning to the home page). */
+
   deselect: () => void;
-  /** Remember the current spec's source so its conversations can be reopened. */
+
   recordSpec: (key: string, input: string, label: string) => void;
 }
 
-/**
- * Owns spec-scoped conversation persistence: loads the store, binds an active
- * conversation to the current spec (resume or start fresh), and saves changes with
- * retention + quota handling. `useChat` treats `messages`/`setMessages` as its
- * controlled state, so all its streaming/execution logic is unchanged.
- */
 export function useConversations({
   specKey,
   specLabel,
@@ -62,7 +54,6 @@ export function useConversations({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Mirror latest values into refs so the stable callbacks below never go stale.
   const conversationsRef = useRef(conversations);
   conversationsRef.current = conversations;
   const specsRef = useRef(specs);
@@ -78,21 +69,18 @@ export function useConversations({
   const keepPerSpecRef = useRef(keepPerSpec);
   keepPerSpecRef.current = keepPerSpec;
 
-  // Write the store, shedding the oldest conversations if we hit the quota so a
-  // single huge one can never wedge persistence for everything else.
   const persist = useCallback((list: StoredConversation[], specList: SpecEntry[]) => {
     if (!enabledRef.current) return;
     let toWrite = list.filter((c) => c.messages.length > 0).map(sanitizeForPersist);
     for (let attempt = 0; attempt < 8; attempt++) {
       if (writeStore(toWrite, specList)) return;
       const victim = oldestEvictable(toWrite, activeIdRef.current);
-      if (!victim) return; // nothing left safe to drop — give up quietly
+      if (!victim) return;
       toWrite = toWrite.filter((c) => c.id !== victim.id);
       setConversations((prev) => prev.filter((c) => c.id !== victim.id));
     }
   }, []);
 
-  // Load once on the client.
   useEffect(() => {
     const store = loadStore();
     setConversations(store.conversations);
@@ -100,8 +88,6 @@ export function useConversations({
     setHydrated(true);
   }, []);
 
-  // Bind the active conversation to the current spec: resume its most recent chat,
-  // or start a fresh one. No-ops while no spec is loaded or already on this spec.
   useEffect(() => {
     if (!hydrated || !specKey) return;
     const active = conversationsRef.current.find((c) => c.id === activeIdRef.current);
@@ -119,14 +105,11 @@ export function useConversations({
     setActiveId(fresh.id);
   }, [specKey, hydrated]);
 
-  // Re-apply retention when the user lowers "keep per spec".
   useEffect(() => {
     if (!hydrated) return;
     setConversations((prev) => enforceRetention(prev, keepPerSpec, activeIdRef.current));
   }, [keepPerSpec, hydrated]);
 
-  // Debounced persistence after changes settle. Depends on `conversations`/`specs`
-  // so a change reschedules the write; the captured snapshots are what get saved.
   useEffect(() => {
     if (!hydrated || !enabled) return;
     const convSnapshot = conversations;
@@ -135,7 +118,6 @@ export function useConversations({
     return () => clearTimeout(timer);
   }, [conversations, specs, hydrated, enabled, persist]);
 
-  // Flush on tab hide / unload so the last edits survive the debounce window.
   useEffect(() => {
     if (!enabled) return;
     const flush = () => persist(conversationsRef.current, specsRef.current);
@@ -155,7 +137,6 @@ export function useConversations({
     [conversations, activeId]
   );
 
-  // Route `useChat`'s message updates into the active conversation record.
   const setMessages = useCallback<Dispatch<SetStateAction<ChatMessage[]>>>((update) => {
     setConversations((prev) => {
       const id = activeIdRef.current;
@@ -175,7 +156,7 @@ export function useConversations({
 
   const newConversationForSpec = useCallback((key: string, label: string) => {
     if (!key) return;
-    // Reuse an existing empty draft for this spec instead of stacking blanks.
+
     const draft = conversationsRef.current.find(
       (c) => c.specKey === key && c.messages.length === 0
     );

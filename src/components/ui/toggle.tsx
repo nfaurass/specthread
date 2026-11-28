@@ -6,7 +6,6 @@ interface ToggleProps {
   id?: string;
 }
 
-/** Accessible on/off switch styled to the app's accent. */
 export function Toggle({ checked, onChange, id }: ToggleProps) {
   return (
     <button

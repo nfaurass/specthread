@@ -10,7 +10,6 @@ interface ConversationMetricsProps {
   metrics: Metrics;
 }
 
-/** Thin strip of live conversation metrics above the message list. */
 export function ConversationMetrics({ metrics }: ConversationMetricsProps) {
   const {
     settings: { metrics: cfg }

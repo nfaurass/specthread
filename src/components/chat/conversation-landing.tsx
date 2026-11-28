@@ -10,9 +10,8 @@ import {
 } from "@/lib/conversations";
 
 interface ConversationLandingProps {
-  /** Openable conversations (have a saved spec + at least one message), any spec. */
   conversations: StoredConversation[];
-  /** Known specs, to show each group's source link. */
+
   specs: SpecEntry[];
   onOpen: (conversation: StoredConversation) => void;
   onNew: (specKey: string, label: string) => void;
@@ -25,11 +24,6 @@ interface Group {
   items: StoredConversation[];
 }
 
-/**
- * Home-page hub shown when no spec is loaded but there are saved conversations.
- * Grouped by spec, newest first: open one to reload its spec and resume, start a
- * fresh one for a spec, or delete. This is the only place conversations are managed.
- */
 export function ConversationLanding({
   conversations,
   specs,

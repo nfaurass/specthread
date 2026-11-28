@@ -25,15 +25,13 @@ import type {
 } from "@/lib/types";
 
 let idCounter = 0;
-// A per-load random suffix so a module reset (Fast Refresh) can't re-issue an id
-// that retained React state still holds, which would collide as a duplicate key.
+
 const idSeed = Math.random().toString(36).slice(2, 8);
 function nextId(prefix: string): string {
   idCounter += 1;
   return `${prefix}-${idSeed}-${idCounter}`;
 }
 
-/** Append a text delta to the trailing text part, or start a new one. */
 function appendTextDelta(parts: AssistantPart[], delta: string): AssistantPart[] {
   const last = parts.at(-1);
   if (last?.type === "text") {
@@ -42,14 +40,6 @@ function appendTextDelta(parts: AssistantPart[], delta: string): AssistantPart[]
   return [...parts, { type: "text", id: nextId("part"), text: delta }];
 }
 
-/**
- * Record a silent lookup. Consecutive lookups accrue into the trailing `lookups`
- * part; anything else last (text, a request) means the model resumed in between,
- * so we open a fresh group. Because a `lookups` part is not text, text resuming
- * after it also starts a new text part — which is what keeps a pre-lookup line
- * from gluing onto the one the model writes when it comes back. Not de-duped:
- * every call is shown, in order.
- */
 function appendLookup(parts: AssistantPart[], lookup: string): AssistantPart[] {
   const last = parts.at(-1);
   if (last?.type === "lookups") {
@@ -58,7 +48,6 @@ function appendLookup(parts: AssistantPart[], lookup: string): AssistantPart[] {
   return [...parts, { type: "lookups", id: nextId("part"), lookups: [lookup] }];
 }
 
-/** Update the assistant message's parts in place, by id. */
 function withParts(
   messages: ChatMessage[],
   id: string,
@@ -67,12 +56,10 @@ function withParts(
   return messages.map((m) => (m.id === id ? { ...m, parts: update(m.parts ?? []) } : m));
 }
 
-/** Identity of a proposed request, for de-duplicating repeat proposals in a turn. */
 function requestKey(request: ProposedRequest): string {
   return `${request.method} ${request.url} ${JSON.stringify(request.body ?? null)}`;
 }
 
-/** Update a single request part (by part id) within an assistant message. */
 function withRequestPart(
   messages: ChatMessage[],
   messageId: string,
@@ -90,12 +77,11 @@ interface UseChatParams {
   requestContext: RequestContext;
   executionPolicy: ExecutionPolicy;
   chatConfig: ChatConfig | null;
-  /** Controlled message list (the active conversation) + its setter. */
+
   messages: ChatMessage[];
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
 }
 
-/** Drives the composer, streaming, and execution over a controlled message list. */
 export function useChat({
   endpoints,
   schemas,
@@ -107,10 +93,9 @@ export function useChat({
 }: UseChatParams) {
   const [composerValue, setComposerValue] = useState("");
   const [streaming, setStreaming] = useState(false);
-  // The id of the single request part currently executing (only one at a time).
+
   const [runningRequestId, setRunningRequestId] = useState<string | null>(null);
 
-  // Refs keep `confirm` stable so memoized message views skip re-renders.
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
   const runningRef = useRef(runningRequestId);
@@ -119,17 +104,10 @@ export function useChat({
   useEffect(() => {
     policyRef.current = executionPolicy;
   }, [executionPolicy]);
-  // Latest target context, read by `confirm` when it re-grounds before a re-run.
+
   const contextRef = useRef(requestContext);
   contextRef.current = requestContext;
 
-  // Keep un-run proposals live: when the target API changes (base URL or
-  // credentials), re-ground each request card so its URL and auth reflect the new
-  // config — preserving the user's param/auth/body edits. A request that has
-  // already run is FROZEN (skipped here) so its request↔result pairing stays
-  // truthful and stable for the LLM to reason over; it only refreshes when the
-  // user explicitly re-executes it. `rebaseRequest` returns the same reference
-  // when nothing changed, so an unrelated settings tweak causes no update or loop.
   useEffect(() => {
     setMessages((prev) => {
       let anyChanged = false;
@@ -191,8 +169,6 @@ export function useChat({
             withParts(prev, assistantId, (parts) => appendTextDelta(parts, delta))
           );
         } else if (event.type === "reasoning") {
-          // A silent lookup — fold it into an inline "Lookups" group at the exact
-          // point in the reply where it happened (see appendLookup).
           const { lookup } = event;
           setMessages((prev) =>
             withParts(prev, assistantId, (parts) => appendLookup(parts, lookup))
@@ -201,7 +177,6 @@ export function useChat({
           const { request, toolCallId } = event;
           setMessages((prev) =>
             withParts(prev, assistantId, (parts) => {
-              // Guard against the model emitting the same proposal twice.
               const key = requestKey(request);
               const dup = parts.some((p) => p.type === "request" && requestKey(p.request) === key);
               return dup
@@ -229,12 +204,6 @@ export function useChat({
     setStreaming(false);
   }, [composerValue, streaming, endpoints, schemas, requestContext, chatConfig, setMessages]);
 
-  // Runs (or re-runs) a proposed request part. Re-running overwrites the previous
-  // result; only one request runs at a time across the whole conversation. Just
-  // before firing, the request is re-grounded against the current target config —
-  // so a frozen (already-run) card picks up a new base URL / credentials exactly
-  // when the user chooses to re-execute it, and the request stored with the result
-  // is the one that actually ran.
   const confirm = useCallback(
     async (messageId: string, partId: string) => {
       if (runningRef.current) return;
@@ -253,7 +222,6 @@ export function useChat({
     [setMessages]
   );
 
-  /** Apply user edits to a proposed request part; clears its result so it re-runs clean. */
   const editRequest = useCallback(
     (messageId: string, partId: string, request: ProposedRequest) => {
       setMessages((prev) =>

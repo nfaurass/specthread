@@ -14,9 +14,8 @@ function GithubMark() {
 }
 
 interface HeaderProps {
-  /** When set, shows a back arrow on the left linking to this href (a sub-page). */
   backHref?: string;
-  /** Return to the home page (the conversation picker + spec loader). */
+
   onHome?: () => void;
 }
 

@@ -1,25 +1,21 @@
 import type { Credentials, Provider } from "@/lib/types";
 
-/** A configured AI provider — a built-in or a user-added custom one. */
 export interface ProviderProfile {
-  /** Stable id, referenced by models. Never edited after creation. */
   id: Provider;
-  /** Display name shown in the UI. */
+
   label: string;
   apiKey: string;
-  /** The provider's API endpoint, shown and editable (proxy / self-host / Azure etc). */
+
   baseUrl: string;
 }
 
-/** A model shown in the chat message-box picker. */
 export interface ModelOption {
   id: string;
   label: string;
-  /** The id of the provider this model belongs to. */
+
   provider: Provider;
 }
 
-/** Which items appear in the conversation metrics strip. */
 export interface MetricsSettings {
   show: boolean;
   messages: boolean;
@@ -28,28 +24,20 @@ export interface MetricsSettings {
   latency: boolean;
 }
 
-/** Endpoint sidebar presentation. */
 export interface EndpointSettings {
   groupByTag: boolean;
   showMethodFilter: boolean;
-  /** Show which named schemas each endpoint uses (and, on schemas, their users). */
+
   showSchemaUsage: boolean;
 }
 
-/** Chat composer behavior. */
 export interface ChatSettings {
-  /** Enter sends (true) or inserts a newline while ⌘/Ctrl+Enter sends (false). */
   sendOnEnter: boolean;
 }
 
-/** Conversation persistence — how chats are saved per spec and restored. */
 export interface ConversationSettings {
-  /** Persist conversations to this browser. Off = kept only for the session. */
   save: boolean;
-  /**
-   * How many conversations to keep per spec. Starting a new one past this evicts
-   * the oldest. 1 means a new conversation replaces the previous for that spec.
-   */
+
   keepPerSpec: number;
 }
 
@@ -59,30 +47,27 @@ export interface HeaderPair {
   value: string;
 }
 
-/** Request execution + auth defaults. Timeout/size/SSRF apply once the backend lands. */
 export interface RequestSettings {
   defaultHeaders: HeaderPair[];
-  /** Manual header/value fallback for specs that declare no security scheme. */
+
   authHeaderName: string;
   authHeaderValue: string;
-  /** Per-scheme credentials for spec-declared auth, keyed by the scheme's key. */
+
   credentials: Credentials;
   timeoutMs: number;
   maxResponseKb: number;
   rejectPrivateHosts: boolean;
 }
 
-/** LLM generation parameters. */
 export interface GenerationSettings {
   temperature: number;
   maxTokens: number;
 }
 
-/** The complete, persisted settings object — the app's single source of truth. */
 export interface Settings {
   providers: ProviderProfile[];
   models: ModelOption[];
-  /** The default / active model id, chosen in the Models section. */
+
   activeModelId: string;
   systemPrompt: string;
   generation: GenerationSettings;
@@ -112,7 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
     },
     { id: "mistral", label: "Mistral", apiKey: "", baseUrl: "https://api.mistral.ai/v1" }
   ],
-  // Cost-efficient tiers by default — not the heavyweight flagships.
+
   models: [
     { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", provider: "anthropic" },
     { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", provider: "anthropic" },

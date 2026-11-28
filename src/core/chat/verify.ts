@@ -1,4 +1,3 @@
-/** Input for a provider/model connectivity check. */
 export interface VerifyInput {
   providerId: string;
   apiKey: string;
@@ -6,15 +5,13 @@ export interface VerifyInput {
   modelId: string;
 }
 
-/** Outcome of a connectivity check — ok, or a reason plus full detail. */
 export interface VerifyResult {
   ok: boolean;
   message: string;
-  /** Full technical detail (provider response, stack) for a disclosure. */
+
   detail?: string;
 }
 
-/** Ask the server to confirm a key + model actually work (a one-token call). */
 export async function verifyModel(input: VerifyInput): Promise<VerifyResult> {
   try {
     const response = await fetch("/api/verify", {

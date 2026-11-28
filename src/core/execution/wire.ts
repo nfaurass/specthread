@@ -1,11 +1,6 @@
 import { estimateTokens } from "@/lib/metrics";
 import type { ExecuteResult, MediaKind, ProposedRequest, ResponseMedia } from "@/lib/types";
 
-/**
- * Isomorphic helpers shared by the browser executor and the `/api/execute`
- * proxy, so request serialization and response shaping live in one place.
- */
-
 export function serializeBody(request: ProposedRequest): string | undefined {
   if (request.body === undefined || request.method === "GET" || request.method === "HEAD") {
     return undefined;
@@ -13,21 +8,18 @@ export function serializeBody(request: ProposedRequest): string | undefined {
   return typeof request.body === "string" ? request.body : JSON.stringify(request.body);
 }
 
-/** Bare MIME type from a Content-Type header (drops charset etc.). */
 function mimeOf(contentType: string | null): string {
   return (contentType ?? "").split(";")[0].trim().toLowerCase();
 }
 
-/** Content types we render as text/JSON rather than capturing as binary media. */
 function isTextual(mime: string): boolean {
-  if (mime === "") return true; // unknown — safest to treat as text
+  if (mime === "") return true;
   return (
     mime.startsWith("text/") ||
     /(json|xml|javascript|ecmascript|csv|yaml|html|x-www-form-urlencoded)/.test(mime)
   );
 }
 
-/** Classify a non-textual response into a render kind. Null means "treat as text". */
 function classifyMedia(mime: string): MediaKind | null {
   if (isTextual(mime)) return null;
   if (mime.startsWith("image/")) return "image";
@@ -37,7 +29,6 @@ function classifyMedia(mime: string): MediaKind | null {
   return "binary";
 }
 
-/** Read a response body, stopping once `maxBytes` is exceeded. */
 async function readCappedBytes(
   res: Response,
   maxBytes: number
@@ -66,13 +57,11 @@ async function readCappedBytes(
   return { bytes: mergeChunks(chunks), truncated };
 }
 
-/** Read a response body as text, stopping once `maxBytes` is exceeded. */
 export async function readCappedText(res: Response, maxBytes: number): Promise<string> {
   const { bytes } = await readCappedBytes(res, maxBytes);
   return new TextDecoder().decode(bytes);
 }
 
-/** Base64-encode bytes, working in both the browser and Node. */
 function bytesToBase64(bytes: Uint8Array): string {
   if (typeof Buffer !== "undefined") return Buffer.from(bytes).toString("base64");
   let binary = "";
@@ -80,7 +69,6 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Best-effort download filename from Content-Disposition, falling back to the URL. */
 function filenameFor(res: Response): string | undefined {
   const disposition = res.headers.get("content-disposition");
   const match = disposition?.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
@@ -111,18 +99,11 @@ function parseBody(text: string, contentType: string | null): unknown {
   if (contentType?.includes("json") || looksJson) {
     try {
       return JSON.parse(text);
-    } catch {
-      // Content-Type lied, or truncated by the size cap — fall back to raw text.
-    }
+    } catch {}
   }
   return text;
 }
 
-/**
- * Read a fetch Response (capped) and shape it into the app's ExecuteResult.
- * Textual bodies become parsed text/JSON; images/audio/video/pdf/binary are
- * captured as a data URL so the UI can render or offer them for download.
- */
 export async function buildResult(
   res: Response,
   maxBytes: number,
@@ -167,7 +148,6 @@ export async function buildResult(
   };
 }
 
-/** A synthetic result for failures (network, CORS, timeout) — status 0. */
 export function errorResult(message: string, startedAt: number): ExecuteResult {
   return {
     status: 0,

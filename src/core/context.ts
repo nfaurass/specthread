@@ -2,32 +2,28 @@ import { activeModel } from "@/lib/settings/models";
 import type { HeaderPair, Settings } from "@/lib/settings/types";
 import type { Credentials, SecurityScheme } from "@/lib/types";
 
-/** A reusable auth header pre-filled onto proposed requests (manual fallback). */
 export interface AuthHeader {
   name: string;
   value: string;
 }
 
-/** Everything request-building needs to turn an endpoint into a concrete call. */
 export interface RequestContext {
   baseUrl: string;
   defaultHeaders: HeaderPair[];
-  /** Manual header/value fallback, applied when the spec declares no scheme. */
+
   auth?: AuthHeader;
-  /** The loaded spec's declared security schemes. */
+
   securitySchemes: SecurityScheme[];
-  /** User-entered credentials per scheme, used to fill in spec-declared auth. */
+
   credentials: Credentials;
 }
 
-/** Guards the execute proxy enforces once a request actually fires. */
 export interface ExecutionPolicy {
   timeoutMs: number;
   maxResponseKb: number;
   rejectPrivateHosts: boolean;
 }
 
-/** Single mapping from persisted settings to the request-building context. */
 export function requestContextFromSettings(
   settings: Settings,
   baseUrl: string,
@@ -44,17 +40,15 @@ export function requestContextFromSettings(
   };
 }
 
-/** Single mapping from persisted settings to the execution policy. */
 export function executionPolicyFromSettings(settings: Settings): ExecutionPolicy {
   const { timeoutMs, maxResponseKb, rejectPrivateHosts } = settings.requests;
   return { timeoutMs, maxResponseKb, rejectPrivateHosts };
 }
 
-/** Everything the chat engine needs to call the active model's provider. */
 export interface ChatConfig {
   providerId: string;
   apiKey: string;
-  /** Provider endpoint; empty or the known default means "use the SDK default". */
+
   baseUrl: string;
   modelId: string;
   systemPrompt: string;
@@ -62,7 +56,6 @@ export interface ChatConfig {
   maxTokens: number;
 }
 
-/** Resolve the active, runnable model into a chat config. Null when none is ready. */
 export function chatConfigFromSettings(settings: Settings): ChatConfig | null {
   const model = activeModel(settings);
   if (!model) return null;

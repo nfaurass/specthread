@@ -4,15 +4,10 @@ interface CodeBlockProps {
   code: string;
   className?: string;
   showCopy?: boolean;
-  /**
-   * Whether the block scrolls its own overflow. Set false when an ancestor is
-   * already the scroll container, so the (visible) scrollbar lives there instead
-   * of at the bottom of tall, out-of-view content.
-   */
+
   scroll?: boolean;
 }
 
-/** Monospace block with an optional copy button pinned top-right. */
 export function CodeBlock({
   code,
   className = "",

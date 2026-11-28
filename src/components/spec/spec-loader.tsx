@@ -17,14 +17,14 @@ interface SpecLoaderProps {
   value: string;
   loading: boolean;
   error: string | null;
-  /** True once a spec is loaded — the input locks until the page is reloaded. */
+
   locked: boolean;
   specMeta: SpecMeta | null;
   baseUrl: string;
   onBaseUrlChange: (url: string) => void;
   onChange: (value: string) => void;
   onLoad: () => void;
-  /** Start a new conversation with the loaded spec (shown in the locked bar). */
+
   onNewChat?: () => void;
 }
 
@@ -85,8 +85,6 @@ export function SpecLoader({
     );
   }
 
-  // While loading, the input turns into the spec bar's shape: a spinner plus the
-  // source being loaded, so it reads as "the spec, arriving" rather than a form.
   if (loading) {
     const url = /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
     return (
@@ -136,7 +134,6 @@ export function SpecLoader({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {
-              // Cmd/Ctrl+Enter loads; plain Enter inserts a newline.
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
                 onLoad();

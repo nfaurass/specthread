@@ -6,12 +6,6 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import type { ChatConfig } from "../context";
 
-/**
- * The endpoints we pre-fill in settings. When the user's value matches one of
- * these (or is empty), we let the SDK use its own default baseURL — that avoids
- * every provider's slightly different URL-construction rules. Only a genuinely
- * custom endpoint is passed through as an override.
- */
 const KNOWN_DEFAULTS: Record<string, string> = {
   anthropic: "https://api.anthropic.com",
   openai: "https://api.openai.com/v1",
@@ -25,7 +19,6 @@ function overrideBaseUrl(providerId: string, baseUrl: string): string | undefine
   return trimmed;
 }
 
-/** Turn the active chat config into an AI SDK language model. */
 export function resolveModel(config: ChatConfig): LanguageModel {
   const { providerId, apiKey, modelId } = config;
   const baseURL = overrideBaseUrl(providerId, config.baseUrl);
@@ -40,7 +33,6 @@ export function resolveModel(config: ChatConfig): LanguageModel {
     case "google":
       return createGoogleGenerativeAI({ apiKey, baseURL })(modelId);
     default:
-      // Custom provider — assume an OpenAI-compatible endpoint.
       return createOpenAICompatible({ name: providerId, apiKey, baseURL: config.baseUrl.trim() })(
         modelId
       );

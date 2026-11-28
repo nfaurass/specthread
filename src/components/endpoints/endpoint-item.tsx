@@ -6,16 +6,15 @@ interface EndpointItemProps {
   endpoint: Endpoint;
   selected: boolean;
   onSelect: (endpoint: Endpoint) => void;
-  /** Briefly highlight this row after a reference click. */
+
   flash?: boolean;
-  /** When set, show chips for the named schemas this endpoint uses. */
+
   showSchemaUsage?: boolean;
-  /** Resolves a schema name to its info, for the usage chips (stable ref). */
+
   schemaByName?: Map<string, SchemaInfo>;
   onSelectSchema?: (schema: SchemaInfo) => void;
 }
 
-/** Memoized: only the two rows whose `selected` flips re-render on selection. */
 export const EndpointItem = memo(function EndpointItem({
   endpoint,
   selected,
@@ -25,7 +24,6 @@ export const EndpointItem = memo(function EndpointItem({
   schemaByName,
   onSelectSchema
 }: EndpointItemProps) {
-  // Full "METHOD /path (— summary)" so a narrow sidebar still reveals the path on hover.
   const label = `${endpoint.method} ${endpoint.path}`;
   const title = endpoint.summary ? `${label} — ${endpoint.summary}` : label;
 

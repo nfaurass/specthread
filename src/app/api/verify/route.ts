@@ -2,12 +2,6 @@ import { generateText } from "ai";
 import { serializeError, statusOf } from "@/core/chat/errors";
 import { resolveModel } from "@/core/chat/providers";
 
-/**
- * Verifies a provider key + model actually work, so the user isn't dropped into a
- * conversation that fails on the first message. Does the cheapest possible real
- * call (one token) and maps the provider's failure to a plain-language reason.
- */
-
 interface VerifyPayload {
   providerId?: string;
   apiKey?: string;
@@ -63,7 +57,6 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-/** Map a provider HTTP status to a plain-language reason. */
 function reason(status: number | undefined): string {
   switch (status) {
     case 401:

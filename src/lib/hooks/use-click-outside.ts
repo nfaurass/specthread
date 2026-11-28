@@ -1,9 +1,5 @@
 import { type RefObject, useEffect } from "react";
 
-/**
- * Dismiss a floating element on outside pointer-down or Escape, but only while
- * `active`. Pass a stable `onDismiss` (e.g. from `useCallback`).
- */
 export function useClickOutside(
   ref: RefObject<HTMLElement | null>,
   active: boolean,

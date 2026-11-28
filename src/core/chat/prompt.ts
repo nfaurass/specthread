@@ -8,14 +8,11 @@ import type {
 } from "@/lib/types";
 import { responseHandle, responseLabel, shapeOf } from "./response-query";
 
-/** Full detail for a referenced schema: name, description, and an example shape. */
 function describeSchema(schema: SchemaInfo): string {
   const head = `#${schema.name}${schema.description ? ` — ${schema.description}` : ""}`;
   return `${head}\n  example: ${clip(JSON.stringify(schema.example), 1200)}`;
 }
 
-/** Summarize a run result for the model: a stable handle to pin this exact run,
- * a small preview, and a pointer to queryResponse for anything the preview cuts. */
 function describeResult(result: ExecuteResult, handle: string, label: string): string {
   const line = `[#${handle} · ${label}] HTTP ${result.status} ${result.statusText}`;
   if (result.media) {
@@ -43,12 +40,6 @@ function describeEndpoint(endpoint: Endpoint): string {
   return lines.join("\n");
 }
 
-/**
- * Build the system prompt: the user's instructions, a compact index of every
- * endpoint (cheap awareness), and full detail only for referenced ones. The
- * model pulls any other endpoint's schema on demand via getEndpointDetails, so
- * we never dump every schema up front. Firm rules keep proposals in the tool.
- */
 export function buildSystemPrompt(
   systemPrompt: string,
   endpoints: Endpoint[],
@@ -117,7 +108,6 @@ export function buildSystemPrompt(
   return sections.join("\n");
 }
 
-/** Truncate long serialized bodies so history doesn't balloon the prompt. */
 function clip(text: string, max = 800): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
@@ -141,26 +131,15 @@ type ToolContent = {
   output: { type: "text"; value: string };
 };
 
-/** Identity of an actually-fired request: same method + URL + body = same call. */
 function runSignature(request: ProposedRequest): string {
   return `${request.method} ${request.url} ${JSON.stringify(request.body ?? null)}`;
 }
 
-/**
- * Part ids whose run has been superseded by a later run of the IDENTICAL request
- * (same method + URL + body). When the model re-proposes a request that already
- * ran, the older run's body preview would be replayed into context on every turn
- * for nothing — the model should reason over the winning run (latest 2xx, else
- * latest). We drop the losers from history entirely so they cost zero tokens; the
- * winner still carries the data, and every run stays reachable on demand via the
- * queryResponse index (which never touches context until the model calls it).
- */
 function supersededPartIds(history: ChatMessage[]): Set<string> {
   const groups = new Map<string, { id: string; ok: boolean }[]>();
   for (const m of history) {
     if (m.role !== "assistant") continue;
     for (const part of m.parts ?? []) {
-      // Only fired, non-media runs collapse; media replays a short line already.
       if (part.type !== "request" || !part.result || part.result.media) continue;
       const sig = runSignature(part.request);
       const list = groups.get(sig) ?? [];
@@ -172,7 +151,7 @@ function supersededPartIds(history: ChatMessage[]): Set<string> {
   const superseded = new Set<string>();
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    // Winner = the latest 2xx run, or the latest run overall when none succeeded.
+
     let winner = list[list.length - 1];
     for (const item of list) if (item.ok) winner = item;
     for (const item of list) if (item.id !== winner.id) superseded.add(item.id);
@@ -180,13 +159,6 @@ function supersededPartIds(history: ChatMessage[]): Set<string> {
   return superseded;
 }
 
-/**
- * Serialize the prior conversation + current message into model messages. Each
- * assistant turn's ordered parts become interleaved text and real proposeRequest
- * tool-call blocks, with the matching tool-results in a following tool message —
- * so the model sees a coherent loop and never learns to write proposals as prose.
- * Superseded duplicate runs are omitted so retries don't re-spend context tokens.
- */
 export function toModelMessages(history: ChatMessage[], current: string): ModelMessage[] {
   const messages: ModelMessage[] = [];
   const superseded = supersededPartIds(history);
@@ -204,11 +176,10 @@ export function toModelMessages(history: ChatMessage[], current: string): ModelM
         if (part.text.trim()) content.push({ type: "text", text: part.text });
         continue;
       }
-      // Lookups are a UI-only affordance — never replayed into model history.
+
       if (part.type === "lookups") continue;
       if (!part.toolCallId) continue;
-      // Drop a superseded duplicate run entirely — both its tool-call echo and its
-      // result body. Pairing stays consistent because we own both sides here.
+
       if (superseded.has(part.id)) continue;
       content.push({
         type: "tool-call",

@@ -8,11 +8,10 @@ import { useSettings } from "@/lib/settings/context";
 import type { SchemeCredential, SecurityScheme, ServerInfo } from "@/lib/types";
 
 interface ApiConfigProps {
-  /** Servers declared by the loaded spec. */
   servers: ServerInfo[];
-  /** Security schemes declared by the loaded spec (drives the auth inputs). */
+
   securitySchemes: SecurityScheme[];
-  /** The active base URL proposed requests are built against. */
+
   baseUrl: string;
   onBaseUrlChange: (url: string) => void;
 }
@@ -20,7 +19,6 @@ interface ApiConfigProps {
 const controlClass =
   "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
 
-/** Where an apiKey scheme sends its value, or how an http scheme carries its token. */
 function schemeHint(scheme: SecurityScheme): string {
   if (scheme.type === "apiKey") {
     return `Sent as ${scheme.in ?? "header"} · ${scheme.paramName ?? scheme.key}`;
@@ -43,12 +41,6 @@ function isFilled(scheme: SecurityScheme, cred: SchemeCredential | undefined): b
   return Boolean(cred.value?.trim());
 }
 
-/**
- * Target-API configuration: which server/base URL requests are built against,
- * plus authentication. When the spec declares security schemes we render an input
- * per scheme (spec-driven, so keys land wherever the spec says); otherwise we fall
- * back to a manual header name/value. Both are also editable in Settings.
- */
 export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }: ApiConfigProps) {
   const { settings, patch } = useSettings();
   const r = settings.requests;
@@ -61,7 +53,6 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
     ? securitySchemes.some((s) => isFilled(s, r.credentials[s.key]))
     : r.authHeaderValue.trim().length > 0;
 
-  // The select matches a declared server, or falls back to "custom" for overrides.
   const matched = servers.find((s) => s.url === baseUrl);
   const selectValue = matched ? matched.url : "custom";
 
@@ -163,7 +154,6 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
   );
 }
 
-/** One scheme's credential input(s): a single value, or username + password for basic. */
 function SchemeInput({
   scheme,
   cred,

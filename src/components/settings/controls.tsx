@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** Shared class for text-like settings controls. */
 export const controlClass =
   "rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-stone-800 outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
 
@@ -10,7 +9,6 @@ interface SectionProps {
   children: ReactNode;
 }
 
-/** A titled group of setting rows rendered as one card. */
 export function Section({ title, description, children }: SectionProps) {
   return (
     <section className="flex flex-col gap-4">
@@ -31,7 +29,7 @@ interface SettingRowProps {
   label: string;
   description?: string;
   htmlFor?: string;
-  /** Stack the control beneath the label (for wide controls like textareas). */
+
   stack?: boolean;
   children: ReactNode;
 }
@@ -56,7 +54,6 @@ export function SettingRow({ label, description, htmlFor, stack, children }: Set
   );
 }
 
-/** Stable-ish id for newly-added list rows (models, header pairs). */
 export function newId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `id-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

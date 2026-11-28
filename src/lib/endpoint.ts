@@ -5,7 +5,6 @@ export interface TagGroup {
   endpoints: Endpoint[];
 }
 
-/** Filter endpoints by a search needle + active methods, then group by tag. */
 export function filterAndGroupEndpoints(
   endpoints: Endpoint[],
   filter: string,

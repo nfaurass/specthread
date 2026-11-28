@@ -2,16 +2,10 @@ import { SpecLoadError } from "./contract";
 
 const ACCEPT = "application/json, application/yaml, text/yaml, text/plain, */*";
 
-/**
- * Fetch a spec URL. Tries the browser directly first (works for same-origin and
- * CORS-enabled hosts); only on a network/CORS failure does it fall back to the
- * `/api/ingest` proxy, so we never round-trip through the backend needlessly.
- */
 export async function fetchSpecText(url: string): Promise<string> {
   try {
     const res = await fetch(url, { headers: { Accept: ACCEPT } });
-    // A real HTTP response (even an error status) is authoritative — the proxy
-    // would see the same thing, so don't fall back.
+
     if (!res.ok) {
       throw new SpecLoadError(`Fetching the spec failed (${res.status} ${res.statusText}).`);
     }
