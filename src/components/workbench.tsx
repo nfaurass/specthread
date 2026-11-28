@@ -103,10 +103,10 @@ export function Workbench() {
   };
 
   const composerPlaceholder = !spec.hasSpec
-    ? "Load a spec to start chatting…"
+    ? "Load a spec to start chatting"
     : modelReady
-      ? "Ask about the API…"
-      : "Add a provider API key in Settings to start…";
+      ? "Ask about the API"
+      : "Add an API key in Settings to start";
 
   const composerRef = useRef<ComposerHandle>(null);
   const { setSelectedId } = spec;
@@ -157,7 +157,7 @@ export function Workbench() {
       />
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-1/4 shrink-0 flex-col border-r border-line/70 bg-sidebar">
+        <aside className="flex w-1/4 min-w-64 max-w-md shrink-0 flex-col border-r border-line/60 bg-sidebar">
           <EndpointList
             endpoints={spec.endpoints}
             tags={spec.meta?.tags ?? []}

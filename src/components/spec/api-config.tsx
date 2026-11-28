@@ -17,15 +17,15 @@ interface ApiConfigProps {
 }
 
 const controlClass =
-  "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
+  "w-full rounded-lg border border-line/80 bg-surface px-2.5 py-2 font-mono text-xs outline-none transition placeholder:text-stone-400 hover:border-stone-300 focus:border-accent/50 focus:ring-4 focus:ring-accent/15";
 
 function schemeHint(scheme: SecurityScheme): string {
   if (scheme.type === "apiKey") {
-    return `Sent as ${scheme.in ?? "header"} · ${scheme.paramName ?? scheme.key}`;
+    return `Sent in the ${scheme.in ?? "header"} as ${scheme.paramName ?? scheme.key}`;
   }
   if (scheme.type === "http") {
     const s = (scheme.scheme ?? "").toLowerCase();
-    if (s === "basic") return "HTTP Basic · username + password";
+    if (s === "basic") return "Basic auth with a username and password";
     return `Sent as Authorization: Bearer${scheme.bearerFormat ? ` (${scheme.bearerFormat})` : ""}`;
   }
   return "Sent as Authorization: Bearer";
@@ -70,7 +70,7 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
         >
           <KeyRound size={14} />
           Target API
-          {configured && <span className="h-1.5 w-1.5 rounded-full bg-positive" />}
+          {configured && <span className="h-1.5 w-1.5 animate-pop rounded-full bg-positive" />}
         </button>
       )}
     >
@@ -84,11 +84,11 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
                 if (e.target.value !== "custom") onBaseUrlChange(e.target.value);
               }}
               {...noAutofill}
-              className="w-full truncate rounded-md border border-line bg-surface py-1.5 pl-2 pr-8 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
+              className="w-full truncate rounded-lg border border-line/80 bg-surface py-2 pl-2.5 font-mono text-xs outline-none transition hover:border-stone-300 focus:border-accent/50 focus:ring-4 focus:ring-accent/15"
             >
               {servers.map((s) => (
                 <option key={s.url} value={s.url}>
-                  {s.description ? `${s.description} — ${s.url}` : s.url}
+                  {s.description ? `${s.description} (${s.url})` : s.url}
                 </option>
               ))}
               <option value="custom">Custom…</option>
@@ -107,13 +107,11 @@ export function ApiConfig({ servers, securitySchemes, baseUrl, onBaseUrlChange }
           />
         </Field>
 
-        <div className="my-0.5 border-t border-line" />
+        <div className="my-0.5 border-t border-line/60" />
 
         {hasSchemes ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-              Authentication
-            </p>
+          <div className="flex flex-col gap-3.5">
+            <p className="text-xs font-semibold text-stone-500">Authentication</p>
             {securitySchemes.map((scheme) => (
               <SchemeInput
                 key={scheme.key}

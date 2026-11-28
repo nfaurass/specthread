@@ -24,7 +24,7 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-stone-800">{meta.title}</h3>
+            <h3 className="text-base font-semibold tracking-tight text-stone-900">{meta.title}</h3>
             <p className="mt-0.5 font-mono text-[11px] text-stone-600">
               {meta.version && `v${meta.version}`}
               {meta.version && meta.openapiVersion && " · "}
@@ -40,7 +40,7 @@ export function SpecDetails({ meta, sourceUrl }: { meta: SpecMeta; sourceUrl?: s
                 target="_blank"
                 rel="noreferrer"
                 title={sourceUrl}
-                className="min-w-0 truncate font-mono text-accent hover:underline"
+                className="min-w-0 truncate font-mono text-accent transition hover:opacity-70"
               >
                 {sourceUrl}
               </a>
