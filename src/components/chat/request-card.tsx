@@ -37,7 +37,13 @@ interface RequestCardProps {
 type Tab = "params" | "body" | "headers" | "curl" | "response";
 
 const editInputClass =
-  "w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
+  "w-full rounded-lg border border-line/80 bg-surface px-2.5 py-2 font-mono text-xs outline-none transition placeholder:text-stone-400 hover:border-stone-300 focus:border-accent/50 focus:ring-4 focus:ring-accent/15";
+
+const softActionClass =
+  "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-surface-sunken hover:text-stone-900 disabled:opacity-50";
+
+const primaryActionClass =
+  "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition hover:brightness-110 disabled:opacity-50 disabled:hover:brightness-100";
 
 export function RequestCard({
   request,
@@ -91,16 +97,16 @@ export function RequestCard({
   }
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2.5">
+    <div className="min-w-0 animate-rise overflow-hidden rounded-2xl border border-line/70 bg-surface shadow-sm">
+      <div className="flex items-center gap-2 px-3.5 py-3">
         <span
-          title="Response id — how the assistant refers to this run when looking it up"
-          className="shrink-0 select-none rounded-md border border-line bg-sidebar px-1.5 py-1 font-mono text-[10px] font-medium text-stone-500"
+          title="The ID the assistant uses to find this run"
+          className="shrink-0 select-none rounded-full bg-surface-muted px-2 py-1 font-mono text-[10px] font-medium text-stone-500"
         >
           #{handle}
         </span>
         <MethodChip method={request.method} className="h-7 min-w-16" />
-        <div className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-line bg-sidebar pl-2.5 pr-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1 rounded-xl bg-surface-muted py-0.5 pl-3 pr-1">
           <code
             className="min-w-0 flex-1 truncate font-mono text-xs text-stone-800"
             title={request.url}
@@ -111,10 +117,8 @@ export function RequestCard({
         </div>
         {done && (
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold ${
-              ok
-                ? "border-positive/30 bg-positive/15 text-positive"
-                : "border-method-delete/30 bg-method-delete/15 text-method-delete"
+            className={`inline-flex shrink-0 animate-pop items-center gap-1 rounded-full px-2.5 py-1.5 font-mono text-[11px] font-semibold ${
+              ok ? "bg-positive/12 text-positive" : "bg-method-delete/12 text-method-delete"
             }`}
           >
             {result?.status} {result?.statusText}
@@ -125,7 +129,7 @@ export function RequestCard({
           onClick={() => setEditing(true)}
           disabled={running}
           title="Edit this request"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300 hover:bg-surface-sunken disabled:opacity-60"
+          className={softActionClass}
         >
           <Pencil size={13} />
           Edit
@@ -141,27 +145,26 @@ export function RequestCard({
                 ? "Run this request again"
                 : "Execute this request"
           }
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent/85 disabled:opacity-60"
+          className={`${primaryActionClass} ${running ? "animate-shimmer" : ""}`}
         >
-          {done ? <RotateCw size={13} /> : <Play size={13} />}
-          {running ? "Running…" : done ? "Run again" : "Execute"}
+          {done ? <RotateCw size={13} /> : <Play size={13} fill="currentColor" />}
+          {running ? "Running" : done ? "Run again" : "Execute"}
         </button>
       </div>
 
       {request.rationale && (
-        <p className="px-3 pb-2 text-xs leading-relaxed text-stone-600">{request.rationale}</p>
+        <p className="px-4 pb-3 text-[13px] leading-relaxed text-stone-600">{request.rationale}</p>
       )}
 
       <AuthBar request={request} onEdit={onEdit} />
 
       {hasParamError && (
-        <p className="px-3 pb-2 text-xs text-method-delete">
-          Some parameters need attention — fix the highlighted values in the Params tab before
-          running.
+        <p className="px-4 pb-3 text-xs text-method-delete">
+          Some parameters need fixing. Check the Params tab before you run this.
         </p>
       )}
 
-      <div className="flex items-center gap-1 border-b border-line px-2">
+      <div className="flex items-center gap-1 px-3 pb-2.5">
         {tabs.map((t) => {
           const on = tab === t.id;
           return (
@@ -169,27 +172,30 @@ export function RequestCard({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`-mb-px border-b-2 px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
                 on
-                  ? "border-accent text-stone-800"
-                  : "border-transparent text-stone-600 hover:text-stone-700"
+                  ? "bg-surface-muted text-stone-900"
+                  : "text-stone-500 hover:bg-surface-muted/60 hover:text-stone-800"
               }`}
             >
               {t.label}
               {t.id === "response" && done && (
-                <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-positive align-middle" />
+                <span className="ml-1.5 inline-block h-1.5 w-1.5 animate-pop rounded-full bg-positive align-middle" />
               )}
             </button>
           );
         })}
       </div>
 
-      <div className="max-h-80 min-h-16 overflow-auto bg-sidebar">
+      <div
+        key={tab}
+        className="max-h-80 min-h-16 animate-fade-in overflow-auto border-t border-line/60 bg-sidebar"
+      >
         {tab === "params" && <ParamEditor request={request} onEdit={onEdit} />}
 
         {tab === "body" &&
           (request.body === undefined ? (
-            <Empty>This request has no body.</Empty>
+            <Empty>No body.</Empty>
           ) : (
             <CodeBlock code={JSON.stringify(request.body, null, 2)} scroll={false} />
           ))}
@@ -216,7 +222,7 @@ export function RequestCard({
           (result ? (
             <ResponsePanel result={result} />
           ) : (
-            <Empty>{running ? "Running the request…" : "Execute to see the response."}</Empty>
+            <Empty>{running ? "Running" : "Run it to see the response."}</Empty>
           ))}
       </div>
     </div>
@@ -269,14 +275,14 @@ function RequestEditor({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-accent/40 bg-surface shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2.5">
+    <div className="animate-fade-in overflow-hidden rounded-2xl border border-accent/40 bg-surface shadow-md ring-4 ring-accent/8">
+      <div className="flex items-center gap-2 px-3.5 py-3">
         <select
           value={method}
           onChange={(e) => setMethod(e.target.value as HttpMethod)}
           aria-label="Method"
           autoComplete="off"
-          className="shrink-0 rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
+          className="shrink-0 rounded-lg border border-line/80 bg-surface py-2 pl-2.5 font-mono text-xs outline-none transition hover:border-stone-300 focus:border-accent/50 focus:ring-4 focus:ring-accent/15"
         >
           {HTTP_METHODS.map((m) => (
             <option key={m} value={m}>
@@ -296,30 +302,25 @@ function RequestEditor({
           type="button"
           onClick={onCancel}
           title="Discard changes"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+          className={softActionClass}
         >
           <X size={13} />
           Cancel
         </button>
-        <button
-          type="button"
-          onClick={save}
-          title="Apply changes"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent/85"
-        >
+        <button type="button" onClick={save} title="Apply changes" className={primaryActionClass}>
           <Check size={13} />
           Save
         </button>
       </div>
 
-      <div className="flex flex-col gap-4 border-t border-line bg-sidebar px-3 py-3">
+      <div className="flex flex-col gap-5 border-t border-line/60 bg-sidebar px-4 py-4">
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-stone-700">Headers</span>
             <button
               type="button"
               onClick={addRow}
-              className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 hover:text-stone-800"
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent transition hover:opacity-70"
             >
               <Plus size={13} />
               Add
@@ -352,7 +353,7 @@ function RequestEditor({
                   type="button"
                   onClick={() => removeRow(r.id)}
                   title="Remove header"
-                  className="shrink-0 rounded-md p-1.5 text-stone-500 hover:bg-surface hover:text-method-delete"
+                  className="shrink-0 rounded-full p-1.5 text-stone-400 transition hover:bg-method-delete/10 hover:text-method-delete"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -370,7 +371,7 @@ function RequestEditor({
               if (bodyError) setBodyError(null);
             }}
             rows={6}
-            placeholder="{ }  — JSON, or leave empty for no body"
+            placeholder="JSON, or leave empty for no body"
             aria-label="Request body"
             autoComplete="off"
             spellCheck={false}
@@ -384,7 +385,7 @@ function RequestEditor({
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="px-3 py-6 text-center text-xs text-stone-600">{children}</div>;
+  return <div className="px-3 py-7 text-center text-xs text-stone-500">{children}</div>;
 }
 
 function AuthBar({
@@ -401,31 +402,29 @@ function AuthBar({
   const active = activeAuthOption(request);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-[11px]">
+    <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-[11px]">
       <span className="font-medium text-stone-500">Auth</span>
       {options.length > 1 ? (
         <select
           value={choice}
           onChange={(e) => onEdit(applyAuthChoice(request, Number(e.target.value)))}
           aria-label="Authentication scheme"
-          className="rounded-md border border-line bg-surface px-1.5 py-1 font-mono text-[11px] outline-none focus:border-accent/70 focus:ring-1 focus:ring-accent/20"
+          className="rounded-lg border border-line/80 bg-surface py-1 pl-2 font-mono text-[11px] outline-none transition hover:border-stone-300 focus:border-accent/50 focus:ring-4 focus:ring-accent/15"
         >
           {options.map((o, i) => (
             <option key={o.label} value={i}>
               {o.label}
-              {o.satisfied ? "" : " — no credential"}
+              {o.satisfied ? "" : " (no credential)"}
             </option>
           ))}
         </select>
       ) : (
-        <span className="rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-stone-600">
+        <span className="rounded-full bg-surface-muted px-2 py-0.5 font-mono text-stone-600">
           {active?.label}
         </span>
       )}
       {active && !active.satisfied && (
-        <span className="text-method-delete">
-          No credential — add it in Target API (the key icon).
-        </span>
+        <span className="text-method-delete">No credential yet. Add one under Target API.</span>
       )}
     </div>
   );
@@ -443,7 +442,7 @@ function ParamEditor({
     () => request.paramValues ?? initialParamValues(params)
   );
 
-  if (params.length === 0) return <Empty>This endpoint declares no parameters.</Empty>;
+  if (params.length === 0) return <Empty>This endpoint has no parameters.</Empty>;
 
   const update = (param: Parameter, value: string) => {
     const next = { ...values, [paramKey(param)]: value };
@@ -461,10 +460,10 @@ function ParamEditor({
         const error = validateParamValue(p, value);
         const readOnly = p.location === "path" && pathLocked;
         return (
-          <div key={key} className="flex flex-col gap-1 px-3 py-2">
+          <div key={key} className="flex flex-col gap-1.5 px-4 py-3">
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
               <span className="break-all font-mono font-semibold text-stone-800">{p.name}</span>
-              <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] text-stone-600">
+              <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[10px] text-stone-600">
                 {p.location}
               </span>
               <span className="font-mono text-stone-500">{p.type}</span>

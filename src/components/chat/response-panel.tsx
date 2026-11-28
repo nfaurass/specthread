@@ -21,27 +21,27 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-[11px]">
         <span
-          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono font-semibold ${
-            ok ? "bg-positive/15 text-positive" : "bg-method-delete/15 text-method-delete"
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono font-semibold ${
+            ok ? "bg-positive/12 text-positive" : "bg-method-delete/12 text-method-delete"
           }`}
         >
           {result.status} {result.statusText}
         </span>
-        <span className="text-stone-600">{result.durationMs} ms</span>
-        <span className="text-stone-600">{formatBytes(result.sizeBytes)}</span>
+        <span className="text-stone-500">{result.durationMs} ms</span>
+        <span className="text-stone-500">{formatBytes(result.sizeBytes)}</span>
         {result.media ? (
           <span className="font-mono text-stone-500">{result.media.mimeType}</span>
         ) : (
-          <span className="text-stone-600">~{result.responseTokens} tok</span>
+          <span className="text-stone-500">~{result.responseTokens} tok</span>
         )}
         {!result.media && canFormat && (
           <button
             type="button"
             onClick={() => setPretty((p) => !p)}
             title={pretty ? "Show the raw response" : "Pretty-print the response"}
-            className="ml-auto rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-medium text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-800"
+            className="ml-auto rounded-full bg-surface px-2.5 py-1 text-[10px] font-medium text-stone-600 shadow-xs ring-1 ring-black/5 transition hover:text-stone-900 dark:ring-white/10"
           >
             {pretty ? "Raw" : "Pretty"}
           </button>
@@ -50,7 +50,7 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
       {result.media ? (
         <MediaView media={result.media} />
       ) : (
-        <CodeBlock code={body} className="border-t border-line" scroll={false} />
+        <CodeBlock code={body} className="border-t border-line/60" scroll={false} />
       )}
     </div>
   );
@@ -59,44 +59,44 @@ export function ResponsePanel({ result }: ResponsePanelProps) {
 function MediaView({ media }: { media: ResponseMedia }) {
   if (media.truncated || !media.dataUrl) {
     return (
-      <div className="border-t border-line px-3 py-6 text-center text-xs text-stone-600">
-        This {media.kind} response is too large to preview. Raise the response size limit in
-        Settings → Requests, or open the request URL directly.
+      <div className="border-t border-line/60 px-3 py-7 text-center text-xs text-stone-500">
+        This {media.kind} response is too big to preview. You can raise the size limit in Settings,
+        or open the URL directly.
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-line bg-surface-sunken p-3">
+    <div className="flex flex-col gap-3 border-t border-line/60 bg-surface-sunken p-4">
       <div className="flex justify-center">
         {media.kind === "image" && (
           <img
             src={media.dataUrl}
             alt={media.filename ?? "Response image"}
-            className="max-h-72 max-w-full rounded-md border border-line object-contain"
+            className="max-h-72 max-w-full rounded-xl border border-line/60 object-contain shadow-sm"
           />
         )}
         {media.kind === "audio" && <audio controls src={media.dataUrl} className="w-full" />}
         {media.kind === "video" && (
-          <video controls src={media.dataUrl} className="max-h-72 max-w-full rounded-md" />
+          <video controls src={media.dataUrl} className="max-h-72 max-w-full rounded-xl" />
         )}
         {media.kind === "pdf" && (
           <iframe
             title={media.filename ?? "PDF response"}
             src={media.dataUrl}
-            className="h-72 w-full rounded-md border border-line bg-white"
+            className="h-72 w-full rounded-xl border border-line/60 bg-white"
           />
         )}
         {media.kind === "binary" && (
           <span className="py-4 text-xs text-stone-600">
-            Binary response ({media.mimeType}) — download to open.
+            Binary response ({media.mimeType}). Download it to open.
           </span>
         )}
       </div>
       <a
         href={media.dataUrl}
         download={media.filename ?? "response"}
-        className="inline-flex items-center justify-center gap-1.5 self-center rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+        className="inline-flex items-center justify-center gap-1.5 self-center rounded-full bg-surface px-3.5 py-1.5 text-xs font-medium text-stone-700 shadow-xs ring-1 ring-black/5 transition hover:text-stone-900 dark:ring-white/10"
       >
         <Download size={13} />
         Download{media.filename ? ` ${media.filename}` : ""}

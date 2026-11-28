@@ -31,7 +31,7 @@ interface ChatComposerProps {
 
 const MAX_HEIGHT = 200;
 
-const TYPO = "px-1 py-1 font-sans text-sm leading-relaxed whitespace-pre-wrap break-words";
+const TYPO = "px-1 py-1 font-sans text-[15px] leading-relaxed whitespace-pre-wrap break-words";
 
 export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(function ChatComposer(
   { value, disabled, placeholder, metrics, showMetrics, onChange, onSend },
@@ -111,7 +111,7 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
 
   return (
     <div className="w-full">
-      <div className="rounded-2xl border border-line bg-surface px-3 py-2.5 shadow-sm focus-within:border-accent/60 focus-within:ring-1 focus-within:ring-accent/15">
+      <div className="rounded-3xl border border-line/80 bg-surface px-4 pb-2.5 pt-3 shadow-md transition duration-300 focus-within:border-accent/40 focus-within:shadow-lg focus-within:ring-4 focus-within:ring-accent/10">
         <div className="relative">
           <div
             ref={backdropRef}
@@ -131,10 +131,10 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
             autoComplete="off"
             spellCheck={false}
             disabled={disabled}
-            className={`${TYPO} relative z-10 w-full resize-none bg-transparent text-transparent caret-stone-800 outline-none placeholder:text-stone-600 disabled:cursor-not-allowed disabled:opacity-60`}
+            className={`${TYPO} relative z-10 w-full resize-none bg-transparent text-transparent caret-accent outline-none placeholder:text-stone-500 disabled:cursor-not-allowed disabled:opacity-60`}
           />
         </div>
-        <div className="mt-1.5 flex items-center gap-2">
+        <div className="mt-2 flex items-center gap-2">
           <ProviderSettings />
           <div className="flex min-w-0 flex-1 justify-center">
             {showMetrics && <ConversationMetrics metrics={metrics} />}
@@ -143,11 +143,15 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
             type="button"
             onClick={onSend}
             disabled={!canSend}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-inverse text-inverse-fg transition-colors hover:bg-inverse/85 disabled:opacity-40"
+            className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-xs transition duration-300 hover:brightness-110 disabled:bg-stone-300 disabled:text-white disabled:shadow-none disabled:hover:brightness-100"
             title="Send"
             aria-label="Send message"
           >
-            <ArrowUp size={18} />
+            <ArrowUp
+              size={17}
+              strokeWidth={2.5}
+              className="transition-transform duration-300 group-enabled:group-hover:-translate-y-0.5"
+            />
           </button>
         </div>
       </div>
@@ -169,7 +173,7 @@ function Highlighted({ value }: { value: string }) {
         const tone =
           segment.type === "endpoint" ? methodPillClass(segment.method) : SCHEMA_PILL_CLASS;
         return (
-          <span key={key} className={`box-decoration-clone rounded ${tone}`}>
+          <span key={key} className={`box-decoration-clone rounded-md ${tone}`}>
             {segment.raw}
           </span>
         );

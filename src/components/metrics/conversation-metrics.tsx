@@ -16,7 +16,7 @@ export function ConversationMetrics({ metrics }: ConversationMetricsProps) {
   } = useSettings();
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 mx-auto">
+    <div className="mx-auto flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1">
       {cfg.messages && (
         <Metric icon={<MessagesSquare size={13} />} label="messages" value={metrics.messageCount} />
       )}
@@ -25,7 +25,7 @@ export function ConversationMetrics({ metrics }: ConversationMetricsProps) {
           icon={<Hash size={13} />}
           label="tokens"
           value={formatCount(metrics.totalTokens)}
-          title={`${metrics.promptTokens} prompt · ${metrics.completionTokens} completion`}
+          title={`${metrics.promptTokens} in, ${metrics.completionTokens} out`}
         />
       )}
       {cfg.requests && (
@@ -33,7 +33,7 @@ export function ConversationMetrics({ metrics }: ConversationMetricsProps) {
           icon={<Zap size={13} />}
           label="requests"
           value={`${metrics.executedRequests}/${metrics.proposedRequests}`}
-          title="executed / proposed"
+          title="Run out of suggested"
         />
       )}
       {cfg.latency && metrics.avgLatencyMs !== null && (
@@ -41,7 +41,7 @@ export function ConversationMetrics({ metrics }: ConversationMetricsProps) {
           icon={<Timer size={13} />}
           label="avg latency"
           value={`${metrics.avgLatencyMs} ms`}
-          title={metrics.lastLatencyMs !== null ? `last: ${metrics.lastLatencyMs} ms` : undefined}
+          title={metrics.lastLatencyMs !== null ? `Last: ${metrics.lastLatencyMs} ms` : undefined}
         />
       )}
     </div>
@@ -58,9 +58,9 @@ interface MetricProps {
 function Metric({ icon, label, value, title }: MetricProps) {
   return (
     <span className="inline-flex items-center gap-1.5 text-[11px]" title={title}>
-      <span className="text-stone-500">{icon}</span>
+      <span className="text-stone-400">{icon}</span>
       <span className="font-semibold tabular-nums text-stone-700">{value}</span>
-      <span className="text-stone-600">{label}</span>
+      <span className="text-stone-500">{label}</span>
     </span>
   );
 }

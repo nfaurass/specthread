@@ -24,8 +24,8 @@ export const ChatMessageView = memo(function ChatMessageView({
 }: ChatMessageViewProps) {
   if (message.role === "user") {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-3/4 break-words rounded-2xl rounded-br-sm bg-surface px-4 py-3 text-sm leading-relaxed text-stone-800 shadow-sm">
+      <div className="flex animate-rise justify-end">
+        <div className="max-w-[85%] break-words rounded-3xl rounded-br-lg bg-surface-muted px-4.5 py-2.5 text-[15px] leading-relaxed text-stone-900">
           <Markdown text={message.text} onReference={onReference} />
         </div>
       </div>
@@ -39,11 +39,11 @@ export const ChatMessageView = memo(function ChatMessageView({
   const showLoader = streaming && (parts.length === 0 || lastPart?.type === "request");
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 animate-rise flex-col gap-4">
       {parts.map((part, index) => {
         if (part.type === "text") {
           return (
-            <div key={part.id} className="min-w-0 text-sm leading-relaxed text-stone-800">
+            <div key={part.id} className="min-w-0 text-[15px] leading-[1.7] text-stone-800">
               <Markdown text={part.text} onReference={onReference} />
             </div>
           );
@@ -83,17 +83,17 @@ export const ChatMessageView = memo(function ChatMessageView({
 });
 
 const SOURCE_LABEL: Record<NonNullable<ChatError["source"]>, string> = {
-  model: "The AI model returned an error",
-  provider: "The AI provider request failed",
+  model: "The model returned an error",
+  provider: "The provider request failed",
   request: "Couldn't build a valid request from the spec",
-  server: "Something went wrong while handling the turn",
-  network: "Couldn't reach the service",
-  cutoff: "Response cut off"
+  server: "Something went wrong handling that message",
+  network: "Couldn't connect",
+  cutoff: "Reply cut off"
 };
 
 function CutoffNotice({ message }: { message: string }) {
   return (
-    <div className="min-w-0 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-700">
+    <div className="min-w-0 rounded-2xl bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-700">
       <div className="flex items-center gap-1.5 font-semibold">
         <TriangleAlert size={14} className="shrink-0" />
         {SOURCE_LABEL.cutoff}
@@ -105,7 +105,7 @@ function CutoffNotice({ message }: { message: string }) {
 
 function ErrorPanel({ error }: { error: ChatError }) {
   return (
-    <div className="min-w-0 rounded-lg border border-method-delete/30 bg-method-delete/10 px-3 py-2.5 text-xs leading-relaxed text-method-delete">
+    <div className="min-w-0 rounded-2xl bg-method-delete/8 px-4 py-3 text-xs leading-relaxed text-method-delete">
       <div className="flex items-center gap-1.5 font-semibold">
         <TriangleAlert size={14} className="shrink-0" />
         {SOURCE_LABEL[error.source ?? "server"]}
@@ -113,10 +113,10 @@ function ErrorPanel({ error }: { error: ChatError }) {
       <p className="mt-1 whitespace-pre-wrap break-words text-method-delete/90">{error.message}</p>
       {error.detail && (
         <details className="mt-2">
-          <summary className="cursor-pointer select-none text-[11px] font-medium text-method-delete/80 underline decoration-dotted underline-offset-2 hover:text-method-delete [&::-webkit-details-marker]:hidden">
-            Technical details
+          <summary className="cursor-pointer select-none text-[11px] font-medium text-method-delete/80 transition hover:text-method-delete [&::-webkit-details-marker]:hidden">
+            Details
           </summary>
-          <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded border border-method-delete/20 bg-method-delete/5 p-2 font-mono text-[11px] leading-relaxed text-method-delete/90">
+          <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-method-delete/6 p-3 font-mono text-[11px] leading-relaxed text-method-delete/90">
             {error.detail}
           </pre>
         </details>
@@ -127,10 +127,10 @@ function ErrorPanel({ error }: { error: ChatError }) {
 
 function TypingDots() {
   return (
-    <output className="flex items-center gap-1 py-1" aria-label="Assistant is responding">
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.3s]" />
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.15s]" />
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" />
+    <output className="flex items-center gap-1.5 py-2" aria-label="Assistant is responding">
+      <span className="h-2 w-2 animate-shimmer rounded-full bg-stone-400 [animation-delay:-0.6s]" />
+      <span className="h-2 w-2 animate-shimmer rounded-full bg-stone-400 [animation-delay:-0.3s]" />
+      <span className="h-2 w-2 animate-shimmer rounded-full bg-stone-400" />
     </output>
   );
 }
@@ -138,14 +138,18 @@ function TypingDots() {
 function LookupsPanel({ lookups, active }: { lookups: string[]; active: boolean }) {
   const text = lookups.map((lookup) => `_Looked up \`${lookup}\`_`).join("\n\n");
   return (
-    <details className="group rounded-lg border border-line bg-sidebar text-xs">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-1.5 font-medium text-stone-500 hover:text-stone-700 [&::-webkit-details-marker]:hidden">
-        <ChevronRight size={13} className="shrink-0 transition-transform group-open:rotate-90" />
-        <span className={active ? "animate-pulse" : ""}>
-          {active ? "Looking things up…" : "Lookups"}
+    <details className="group rounded-2xl bg-surface-muted text-xs">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3.5 py-2.5 font-medium text-stone-500 transition-colors hover:text-stone-800 [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          size={13}
+          strokeWidth={2.5}
+          className="shrink-0 transition-transform duration-300 group-open:rotate-90"
+        />
+        <span className={active ? "animate-shimmer" : ""}>
+          {active ? "Looking things up" : "Lookups"}
         </span>
       </summary>
-      <div className="border-t border-line px-3 py-2 text-stone-600">
+      <div className="animate-fade-in px-3.5 pb-3 text-stone-600">
         <Markdown text={text} />
       </div>
     </details>

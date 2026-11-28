@@ -19,8 +19,8 @@ function InlineCode({
     ? ref.kind === "endpoint"
       ? methodPillClass(ref.method)
       : SCHEMA_PILL_CLASS
-    : "bg-surface-sunken text-stone-700";
-  const cls = `whitespace-nowrap rounded px-1 py-0.5 font-mono text-[0.85em] ${tone}`;
+    : "bg-black/5 text-stone-800 dark:bg-white/10";
+  const cls = `whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-[0.85em] ${tone}`;
 
   if (ref && onReference) {
     return (
@@ -58,41 +58,51 @@ const BASE_COMPONENTS: Components = {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-accent underline underline-offset-2 hover:opacity-80"
+      className="text-accent underline decoration-accent/30 underline-offset-2 transition hover:decoration-accent"
     >
       {children}
     </a>
   ),
-  ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
-  ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
+  ul: ({ children }) => <ul className="list-disc space-y-1.5 pl-5">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal space-y-1.5 pl-5">{children}</ol>,
   li: ({ children }) => <li className="pl-0.5 marker:text-stone-400">{children}</li>,
-  h1: ({ children }) => <h1 className="text-base font-semibold text-stone-900">{children}</h1>,
-  h2: ({ children }) => <h2 className="text-sm font-semibold text-stone-900">{children}</h2>,
-  h3: ({ children }) => <h3 className="text-sm font-semibold text-stone-800">{children}</h3>,
-  h4: ({ children }) => <h4 className="text-sm font-semibold text-stone-800">{children}</h4>,
+  h1: ({ children }) => (
+    <h1 className="text-xl font-semibold tracking-tight text-stone-900">{children}</h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="text-[17px] font-semibold tracking-tight text-stone-900">{children}</h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="text-[15px] font-semibold tracking-tight text-stone-900">{children}</h3>
+  ),
+  h4: ({ children }) => <h4 className="text-[15px] font-semibold text-stone-800">{children}</h4>,
   strong: ({ children }) => <strong className="font-semibold text-stone-900">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
-  hr: () => <hr className="border-line" />,
+  hr: () => <hr className="border-line/70" />,
   blockquote: ({ children }) => (
-    <blockquote className="border-l-2 border-line pl-3 text-stone-600">{children}</blockquote>
+    <blockquote className="border-l-[3px] border-stone-300 pl-4 text-stone-600">
+      {children}
+    </blockquote>
   ),
   pre: ({ children }) => (
-    <pre className="overflow-auto rounded-lg bg-surface-sunken p-3 font-mono text-xs leading-relaxed text-stone-700">
+    <pre className="overflow-auto rounded-2xl bg-surface-muted p-4 font-mono text-xs leading-relaxed text-stone-800">
       {children}
     </pre>
   ),
   table: ({ children }) => (
-    <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="w-full border-collapse text-xs">{children}</table>
+    <div className="overflow-x-auto rounded-2xl border border-line/70">
+      <table className="w-full border-collapse text-[13px]">{children}</table>
     </div>
   ),
-  thead: ({ children }) => <thead className="bg-surface-sunken">{children}</thead>,
+  thead: ({ children }) => <thead className="bg-surface-muted">{children}</thead>,
   th: ({ children }) => (
-    <th className="border border-line px-2 py-1 text-left font-semibold text-stone-700">
+    <th className="border-b border-line/70 px-3 py-2 text-left text-xs font-semibold text-stone-600">
       {children}
     </th>
   ),
-  td: ({ children }) => <td className="border border-line px-2 py-1 align-top">{children}</td>
+  td: ({ children }) => (
+    <td className="border-b border-line/50 px-3 py-2 align-top last:border-b-0">{children}</td>
+  )
 };
 
 export function Markdown({

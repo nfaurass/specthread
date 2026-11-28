@@ -83,7 +83,7 @@ export function ChatPane({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-12"
+        className="fade-edges min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-10"
       >
         {!hasSpec ? (
           specLoading ? (
@@ -102,7 +102,7 @@ export function ChatPane({
         ) : messages.length === 0 ? (
           <EmptyState hasSpec modelReady={modelReady} />
         ) : (
-          <div className="mx-auto flex max-w-5xl flex-col gap-8 py-6">
+          <div className="mx-auto flex max-w-3xl flex-col gap-7 pb-4 pt-8">
             {messages.map((message) => (
               <ChatMessageView
                 key={message.id}
@@ -117,17 +117,19 @@ export function ChatPane({
         )}
       </div>
 
-      <div className="mx-auto w-full max-w-6xl px-6 pb-5">
-        <ChatComposer
-          ref={composerRef}
-          value={composerValue}
-          disabled={composerDisabled}
-          placeholder={composerPlaceholder}
-          metrics={metrics}
-          showMetrics={showMetrics}
-          onChange={onComposerChange}
-          onSend={onSend}
-        />
+      <div className="w-full px-6 pb-5">
+        <div className="mx-auto max-w-3xl">
+          <ChatComposer
+            ref={composerRef}
+            value={composerValue}
+            disabled={composerDisabled}
+            placeholder={composerPlaceholder}
+            metrics={metrics}
+            showMetrics={showMetrics}
+            onChange={onComposerChange}
+            onSend={onSend}
+          />
+        </div>
       </div>
     </div>
   );
@@ -135,9 +137,9 @@ export function ChatPane({
 
 function SpecLoading() {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-      <Loader2 size={20} className="animate-spin text-stone-400" />
-      <p className="text-sm text-stone-600">Loading the spec…</p>
+    <div className="flex h-full animate-fade-in flex-col items-center justify-center gap-3 text-center">
+      <Loader2 size={22} className="animate-spin text-accent" />
+      <p className="animate-shimmer text-sm text-stone-500">Loading your spec…</p>
     </div>
   );
 }
@@ -146,35 +148,35 @@ function EmptyState({ hasSpec, modelReady }: { hasSpec: boolean; modelReady: boo
   if (!hasSpec) {
     return (
       <EmptyMessage title="Load a spec to get started">
-        Once a spec is loaded, I can answer questions about its endpoints and propose concrete
-        requests — you stay in control of what actually runs.
+        Once it's loaded, ask me anything about the API. I'll suggest requests, and nothing runs
+        until you say so.
       </EmptyMessage>
     );
   }
   if (!modelReady) {
     return (
-      <EmptyMessage title="No model is ready yet">
-        Add an API key for a provider in{" "}
-        <Link href="/settings" className="font-medium text-accent hover:underline">
+      <EmptyMessage title="Pick a model to start">
+        Add an API key in{" "}
+        <Link href="/settings" className="font-medium text-accent hover:opacity-70">
           Settings
         </Link>
-        , then pick a model under the message box to start chatting.
+        , then choose a model under the message box.
       </EmptyMessage>
     );
   }
   return (
     <EmptyMessage title="Ask about the API">
-      Try “create a pet” or “list all orders”. I'll ground answers in the loaded endpoints and draft
-      a request you can confirm.
+      Try “create a pet” or “list all orders”. I'll draft the request, and you decide whether to run
+      it.
     </EmptyMessage>
   );
 }
 
 function EmptyMessage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
-      <p className="text-sm font-medium text-stone-600">{title}</p>
-      <p className="max-w-sm text-xs leading-relaxed text-stone-600">{children}</p>
+    <div className="flex h-full animate-rise flex-col items-center justify-center gap-2.5 px-8 text-center">
+      <h2 className="text-[28px] font-semibold tracking-tight text-stone-900">{title}</h2>
+      <p className="max-w-md text-[15px] leading-relaxed text-stone-500">{children}</p>
     </div>
   );
 }
