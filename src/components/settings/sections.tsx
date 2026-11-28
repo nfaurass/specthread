@@ -10,7 +10,14 @@ import { clearConversations } from "@/lib/conversations";
 import { estimateTokens } from "@/lib/metrics";
 import { useSettings } from "@/lib/settings/context";
 import type { HeaderPair, ModelOption, ProviderProfile } from "@/lib/settings/types";
-import { controlClass, newId, Section, SettingRow } from "./controls";
+import {
+  controlClass,
+  destructiveButtonClass,
+  newId,
+  Section,
+  SettingRow,
+  secondaryButtonClass
+} from "./controls";
 
 interface ProviderCheck {
   status: "testing" | "done";
@@ -50,7 +57,7 @@ export function ProvidersSection() {
       setCheck(p.id, {
         status: "done",
         ok: false,
-        message: "Add a model for this provider (in Models) before testing."
+        message: "Add a model for this provider first."
       });
       return;
     }
@@ -64,7 +71,7 @@ export function ProvidersSection() {
     setCheck(p.id, {
       status: "done",
       ok: result.ok,
-      message: result.ok ? `Works — tested ${model.label}.` : result.message,
+      message: result.ok ? `Works. Tested with ${model.label}.` : result.message,
       detail: result.detail
     });
   }
@@ -72,9 +79,9 @@ export function ProvidersSection() {
   return (
     <Section
       title="Providers"
-      description="Built-in and custom AI providers, with the API endpoint each one calls. Keys are saved to this browser's local storage — anyone with access to this device can read them."
+      description="Your AI providers and the endpoint each one uses. Keys stay in this browser, so anyone using this device can read them."
     >
-      <div className="grid grid-cols-[9rem_1fr_1fr_auto_2rem] items-center gap-3 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-stone-500">
+      <div className="grid grid-cols-[9rem_1fr_1fr_auto_2rem] items-center gap-3 px-5 py-2.5 text-xs font-medium text-stone-500">
         <span>Provider</span>
         <span>API key</span>
         <span>Endpoint</span>
@@ -85,7 +92,7 @@ export function ProvidersSection() {
         const check = checks[p.id];
         return (
           <div key={p.id}>
-            <div className="grid grid-cols-[9rem_1fr_1fr_auto_2rem] items-center gap-3 px-4 py-3">
+            <div className="grid grid-cols-[9rem_1fr_1fr_auto_2rem] items-center gap-3 px-5 py-3.5">
               <input
                 value={p.label}
                 onChange={(e) => setProvider(p.id, { label: e.target.value })}
@@ -115,8 +122,8 @@ export function ProvidersSection() {
                 type="button"
                 onClick={() => testProvider(p)}
                 disabled={check?.status === "testing"}
-                title="Send a one-token request to check the key + model"
-                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken disabled:opacity-60"
+                title="Send a tiny request to check the key and model"
+                className={secondaryButtonClass}
               >
                 {check?.status === "testing" ? (
                   <Loader2 size={13} className="animate-spin" />
@@ -128,7 +135,7 @@ export function ProvidersSection() {
                 type="button"
                 onClick={() => removeProvider(p.id)}
                 title="Remove provider"
-                className="mx-auto rounded-md p-1.5 text-stone-600 transition-colors hover:bg-surface-sunken hover:text-method-delete"
+                className="mx-auto rounded-full p-1.5 text-stone-400 transition hover:bg-method-delete/10 hover:text-method-delete"
               >
                 <Trash2 size={15} />
               </button>
@@ -137,12 +144,8 @@ export function ProvidersSection() {
           </div>
         );
       })}
-      <div className="px-4 py-3">
-        <button
-          type="button"
-          onClick={addProvider}
-          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
-        >
+      <div className="px-5 py-3.5">
+        <button type="button" onClick={addProvider} className={secondaryButtonClass}>
           <Plus size={14} />
           Add provider
         </button>
@@ -154,7 +157,7 @@ export function ProvidersSection() {
 function ProviderCheckResult({ check }: { check: ProviderCheck }) {
   const ok = check.ok === true;
   return (
-    <div className={`px-4 pb-3 text-[11px] ${ok ? "text-positive" : "text-method-delete"}`}>
+    <div className={`px-5 pb-3.5 text-xs ${ok ? "text-positive" : "text-method-delete"}`}>
       <div className="flex items-center gap-1.5">
         {ok ? (
           <CircleCheck size={13} className="shrink-0" />
@@ -168,7 +171,7 @@ function ProviderCheckResult({ check }: { check: ProviderCheck }) {
           <summary className="cursor-pointer select-none text-stone-500 underline decoration-dotted underline-offset-2 hover:text-stone-700 [&::-webkit-details-marker]:hidden">
             Details
           </summary>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-surface-sunken p-2 font-mono text-[10px] leading-relaxed text-stone-600">
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-surface-muted p-3 font-mono text-[10px] leading-relaxed text-stone-600">
             {check.detail}
           </pre>
         </details>
@@ -194,19 +197,19 @@ export function ModelsSection() {
   return (
     <Section
       title="Models"
-      description="The models offered in the picker under the chat message box. Tick one as the default."
+      description="The models you can pick from under the message box. Select one as your default."
     >
-      <div className="grid grid-cols-[2rem_1fr_12rem_9rem_2rem] items-center gap-2 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-stone-500">
-        <span className="text-center">Def</span>
+      <div className="grid grid-cols-[3.5rem_1fr_12rem_9rem_2rem] items-center gap-2 px-5 py-2.5 text-xs font-medium text-stone-500">
+        <span className="text-center">Default</span>
         <span>Display name</span>
-        <span>Model id</span>
+        <span>Model ID</span>
         <span>Provider</span>
         <span />
       </div>
       {models.map((m, i) => (
         <div
           key={i}
-          className="grid grid-cols-[2rem_1fr_12rem_9rem_2rem] items-center gap-2 px-4 py-3"
+          className="grid grid-cols-[3.5rem_1fr_12rem_9rem_2rem] items-center gap-2 px-5 py-3.5"
         >
           <input
             type="radio"
@@ -249,18 +252,14 @@ export function ModelsSection() {
             type="button"
             onClick={() => removeModel(i)}
             title="Remove model"
-            className="mx-auto rounded-md p-1.5 text-stone-600 hover:bg-surface-sunken hover:text-method-delete"
+            className="mx-auto rounded-full p-1.5 text-stone-400 transition hover:bg-method-delete/10 hover:text-method-delete"
           >
             <Trash2 size={15} />
           </button>
         </div>
       ))}
-      <div className="px-4 py-3">
-        <button
-          type="button"
-          onClick={addModel}
-          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
-        >
+      <div className="px-5 py-3.5">
+        <button type="button" onClick={addModel} className={secondaryButtonClass}>
           <Plus size={14} />
           Add model
         </button>
@@ -277,7 +276,7 @@ export function PromptSection() {
   return (
     <Section
       title="Model behavior"
-      description="The system prompt and generation parameters used when calling the model."
+      description="The instructions and settings the model runs with."
     >
       <SettingRow label="System prompt" htmlFor="system-prompt" stack>
         <textarea
@@ -295,7 +294,7 @@ export function PromptSection() {
       </SettingRow>
       <SettingRow
         label="Temperature"
-        description="Higher is more creative, lower is more deterministic."
+        description="Higher is more creative. Lower is more predictable."
         htmlFor="temperature"
       >
         <input
@@ -312,7 +311,7 @@ export function PromptSection() {
       </SettingRow>
       <SettingRow
         label="Max tokens"
-        description="Cap on the response length. Raise it if long answers get cut off."
+        description="The longest a reply can be. Raise it if answers get cut off."
         htmlFor="max-tokens"
       >
         <input
@@ -335,10 +334,10 @@ export function ChatSection() {
   const { settings, patch } = useSettings();
 
   return (
-    <Section title="Chat" description="How the composer behaves.">
+    <Section title="Message box" description="How typing and sending works.">
       <SettingRow
         label="Send on Enter"
-        description="When off, Enter adds a newline and ⌘/Ctrl+Enter sends."
+        description="When off, Enter starts a new line and ⌘/Ctrl+Enter sends."
         htmlFor="send-on-enter"
       >
         <Toggle
@@ -364,9 +363,12 @@ export function RequestsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Section title="Default request headers" description="Attached to every proposed request.">
+      <Section
+        title="Default request headers"
+        description="Added to every request the assistant suggests."
+      >
         {r.defaultHeaders.map((h) => (
-          <div key={h.id} className="flex items-center gap-2 px-4 py-3">
+          <div key={h.id} className="flex items-center gap-2 px-5 py-3">
             <input
               value={h.name}
               onChange={(e) => setHeader(h.id, { name: e.target.value })}
@@ -387,18 +389,14 @@ export function RequestsSection() {
               type="button"
               onClick={() => removeHeader(h.id)}
               title="Remove header"
-              className="rounded-md p-1.5 text-stone-600 hover:bg-surface-sunken hover:text-method-delete"
+              className="rounded-full p-1.5 text-stone-400 transition hover:bg-method-delete/10 hover:text-method-delete"
             >
               <Trash2 size={15} />
             </button>
           </div>
         ))}
-        <div className="px-4 py-3">
-          <button
-            type="button"
-            onClick={addHeader}
-            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
-          >
+        <div className="px-5 py-3.5">
+          <button type="button" onClick={addHeader} className={secondaryButtonClass}>
             <Plus size={14} />
             Add header
           </button>
@@ -407,7 +405,7 @@ export function RequestsSection() {
 
       <Section
         title="Target API auth"
-        description="Pre-filled onto proposed requests. The base URL is chosen from the spec bar."
+        description="Filled in on suggested requests. You choose the base URL in the bar at the top."
       >
         <SettingRow label="Auth header name" htmlFor="auth-name">
           <input
@@ -431,10 +429,7 @@ export function RequestsSection() {
         </SettingRow>
       </Section>
 
-      <Section
-        title="Execution guards"
-        description="Applied by the execute proxy once the backend is wired up."
-      >
+      <Section title="Request limits" description="Limits that apply when a request runs.">
         <SettingRow label="Timeout (ms)" htmlFor="timeout">
           <input
             id="timeout"
@@ -461,7 +456,7 @@ export function RequestsSection() {
         </SettingRow>
         <SettingRow
           label="Reject private hosts"
-          description="Block requests that resolve to private/loopback IPs (SSRF guard)."
+          description="Block requests to private and local addresses."
           htmlFor="reject-private"
         >
           <Toggle
@@ -481,7 +476,7 @@ export function EndpointsSection() {
   const setEp = (partial: Partial<typeof e>) => patch({ endpoints: { ...e, ...partial } });
 
   return (
-    <Section title="Endpoints" description="How the endpoint list is presented.">
+    <Section title="Endpoints" description="How the endpoint list looks.">
       <SettingRow label="Group by tag" htmlFor="group-by-tag">
         <Toggle
           id="group-by-tag"
@@ -499,7 +494,7 @@ export function EndpointsSection() {
       <SettingRow
         label="Show schema usage"
         htmlFor="schema-usage"
-        description="Cross-reference each endpoint with the schemas it uses, and each schema with the endpoints that use it."
+        description="Link each endpoint to the schemas it uses, and each schema to the endpoints that use it."
       >
         <Toggle
           id="schema-usage"
@@ -520,19 +515,19 @@ export function ConversationsSection() {
 
   return (
     <Section
-      title="Conversations"
-      description="Chats are saved per spec in this browser. Open the home page to pick one back up."
+      title="Saved chats"
+      description="Chats are saved in this browser, grouped by spec. Go Home to pick one back up."
     >
       <SettingRow
-        label="Save conversations"
-        description="When off, chats live only for the current session and are never written to storage."
+        label="Save chats"
+        description="When off, chats disappear when you close the tab and are never saved."
         htmlFor="conv-save"
       >
         <Toggle id="conv-save" checked={c.save} onChange={(v) => setConv({ save: v })} />
       </SettingRow>
       <SettingRow
-        label="Conversations kept per spec"
-        description="Starting a new conversation past this evicts the oldest. 1 means a new one replaces the previous."
+        label="Chats kept per spec"
+        description="Go over this number and the oldest chat is deleted. Set it to 1 and each new chat replaces the last."
         htmlFor="conv-keep"
       >
         <input
@@ -550,11 +545,11 @@ export function ConversationsSection() {
         />
       </SettingRow>
       <SettingRow
-        label="Clear saved conversations"
-        description="Permanently delete every saved conversation from this browser."
+        label="Delete saved chats"
+        description="Delete every saved chat from this browser. This can't be undone."
       >
         {cleared ? (
-          <span className="text-xs font-medium text-positive">Cleared.</span>
+          <span className="text-xs font-medium text-positive">Deleted.</span>
         ) : confirmClear ? (
           <div className="flex items-center gap-2">
             <button
@@ -564,15 +559,15 @@ export function ConversationsSection() {
                 setConfirmClear(false);
                 setCleared(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-method-delete/40 bg-method-delete/10 px-3 py-1.5 text-xs font-medium text-method-delete transition-colors hover:bg-method-delete/15"
+              className={destructiveButtonClass}
             >
               <Trash2 size={13} />
-              Confirm clear
+              Yes, delete
             </button>
             <button
               type="button"
               onClick={() => setConfirmClear(false)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+              className={secondaryButtonClass}
             >
               Cancel
             </button>
@@ -581,10 +576,10 @@ export function ConversationsSection() {
           <button
             type="button"
             onClick={() => setConfirmClear(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+            className={secondaryButtonClass}
           >
             <Trash2 size={13} />
-            Clear
+            Delete all
           </button>
         )}
       </SettingRow>
@@ -601,9 +596,9 @@ export function DataSection() {
   async function handleFile(file: File) {
     try {
       const parsed = JSON.parse(await file.text());
-      if (!importSettings(parsed)) window.alert("That file isn't a valid settings export.");
+      if (!importSettings(parsed)) window.alert("That doesn't look like a settings file.");
     } catch {
-      window.alert("Couldn't read that file as JSON.");
+      window.alert("Couldn't read that file.");
     }
   }
 
@@ -618,18 +613,14 @@ export function DataSection() {
   }
 
   return (
-    <Section title="Data" description="Everything is stored in this browser's local storage.">
+    <Section title="Data" description="Everything is stored in this browser.">
       <SettingRow
         label="Export settings"
-        description="Copy the JSON, or download it as a file you can re-import later."
+        description="Copy your settings, or download them to import later."
       >
         <div className="flex items-center gap-2">
           <CopyButton value={json} label="Copy settings JSON" />
-          <button
-            type="button"
-            onClick={download}
-            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
-          >
+          <button type="button" onClick={download} className={secondaryButtonClass}>
             <Download size={14} />
             Download JSON
           </button>
@@ -637,7 +628,7 @@ export function DataSection() {
       </SettingRow>
       <SettingRow
         label="Import settings"
-        description="Replace all settings from an exported JSON file."
+        description="Replace your settings with an exported file."
       >
         <div className="flex items-center">
           <input
@@ -655,22 +646,15 @@ export function DataSection() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-surface-sunken"
+            className={secondaryButtonClass}
           >
             <Upload size={14} />
             Import JSON
           </button>
         </div>
       </SettingRow>
-      <SettingRow
-        label="Reset to defaults"
-        description="Restore every setting to its original value."
-      >
-        <button
-          type="button"
-          onClick={reset}
-          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-method-delete transition-colors hover:border-method-delete/40 hover:bg-method-delete/5"
-        >
+      <SettingRow label="Reset to defaults" description="Put every setting back to how it started.">
+        <button type="button" onClick={reset} className={destructiveButtonClass}>
           Reset all
         </button>
       </SettingRow>

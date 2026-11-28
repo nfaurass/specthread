@@ -17,7 +17,10 @@ export function SettingsPage() {
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
       <Header backHref="/" />
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
+        <div className="stagger mx-auto flex max-w-3xl flex-col gap-12 px-6 pb-20 pt-10">
+          <h1 className="animate-fade-in text-[34px] font-bold tracking-tight text-stone-900">
+            Settings
+          </h1>
           <ProvidersSection />
           <ModelsSection />
           <PromptSection />
