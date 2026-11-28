@@ -66,7 +66,7 @@ export function relativeTime(ts: number): string {
 export function conversationTitle(conversation: StoredConversation): string {
   const firstUser = conversation.messages.find((m) => m.role === "user");
   const text = firstUser?.text.trim();
-  if (!text) return "New conversation";
+  if (!text) return "New chat";
   const oneLine = text.replace(/\s+/g, " ");
   return oneLine.length > 48 ? `${oneLine.slice(0, 48)}…` : oneLine;
 }

@@ -7,20 +7,20 @@ const TIMEOUT_MS = 10_000;
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url).searchParams.get("url");
-  if (!url) return Response.json({ error: "Missing 'url' parameter." }, { status: 400 });
+  if (!url) return Response.json({ error: "No URL given." }, { status: 400 });
 
   let target: URL;
   try {
     target = new URL(url);
   } catch {
-    return Response.json({ error: "Invalid URL." }, { status: 400 });
+    return Response.json({ error: "That URL isn't valid." }, { status: 400 });
   }
   if (target.protocol !== "http:" && target.protocol !== "https:") {
-    return Response.json({ error: "Only http/https URLs are allowed." }, { status: 400 });
+    return Response.json({ error: "Only http and https URLs work." }, { status: 400 });
   }
   if (isPrivateHost(target.hostname)) {
     return Response.json(
-      { error: "Refusing to fetch a private or loopback host." },
+      { error: "Can't fetch from a private or local address." },
       { status: 400 }
     );
   }
@@ -35,7 +35,7 @@ export async function GET(request: Request): Promise<Response> {
     });
     if (!res.ok) {
       return Response.json(
-        { error: `Upstream responded ${res.status} ${res.statusText}.` },
+        { error: `The server responded with ${res.status} ${res.statusText}.` },
         { status: 502 }
       );
     }
@@ -43,8 +43,8 @@ export async function GET(request: Request): Promise<Response> {
   } catch (err) {
     const message =
       err instanceof Error && err.name === "AbortError"
-        ? "Timed out fetching the spec."
-        : "Couldn't fetch the spec URL.";
+        ? "The spec took too long to load."
+        : "Couldn't fetch that URL.";
     return Response.json({ error: message }, { status: 502 });
   } finally {
     clearTimeout(timer);

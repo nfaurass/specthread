@@ -192,7 +192,7 @@ export function useChat({
       }
     } catch (err) {
       error = {
-        message: "The model request failed. Please try again.",
+        message: "The request to the model failed. Try again.",
         detail: err instanceof Error ? (err.stack ?? err.message) : String(err),
         source: "network"
       };

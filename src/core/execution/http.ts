@@ -27,7 +27,7 @@ async function tryDirect(
     });
     return await buildResult(res, policy.maxResponseKb * 1024, startedAt);
   } catch {
-    if (controller.signal.aborted) return errorResult("Request timed out.", startedAt);
+    if (controller.signal.aborted) return errorResult("The request timed out.", startedAt);
     return null;
   } finally {
     clearTimeout(timer);
@@ -45,12 +45,12 @@ async function proxy(request: ProposedRequest, policy: ExecutionPolicy): Promise
     const data: unknown = await res.json();
     if (!res.ok) {
       const message =
-        isObject(data) && typeof data.error === "string" ? data.error : "Request failed.";
+        isObject(data) && typeof data.error === "string" ? data.error : "The request failed.";
       return errorResult(message, startedAt);
     }
     return data as ExecuteResult;
   } catch {
-    return errorResult("Couldn't execute the request (network error).", startedAt);
+    return errorResult("Couldn't run the request. Check your connection.", startedAt);
   }
 }
 

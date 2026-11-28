@@ -176,7 +176,7 @@ export function buildRequestFromProposal(
   if (!resolved) {
     return {
       ok: false,
-      error: `The assistant proposed ${method} ${proposal.path}, which isn't an endpoint in the loaded spec — skipped.`
+      error: `The assistant proposed ${method} ${proposal.path}, which isn't an endpoint in the loaded spec, so it was skipped.`
     };
   }
   const { endpoint } = resolved;

@@ -14,26 +14,23 @@ export async function POST(request: Request): Promise<Response> {
   try {
     payload = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Couldn't read that request." }, { status: 400 });
   }
 
   const { req, policy } = extract(payload);
-  if (!req) return Response.json({ error: "Malformed request." }, { status: 400 });
+  if (!req) return Response.json({ error: "That request isn't valid." }, { status: 400 });
 
   let target: URL;
   try {
     target = new URL(req.url);
   } catch {
-    return Response.json({ error: "Invalid request URL." }, { status: 400 });
+    return Response.json({ error: "That URL isn't valid." }, { status: 400 });
   }
   if (target.protocol !== "http:" && target.protocol !== "https:") {
-    return Response.json({ error: "Only http/https URLs are allowed." }, { status: 400 });
+    return Response.json({ error: "Only http and https URLs work." }, { status: 400 });
   }
   if (policy.rejectPrivateHosts && isPrivateHost(target.hostname)) {
-    return Response.json(
-      { error: "Refusing to call a private or loopback host." },
-      { status: 400 }
-    );
+    return Response.json({ error: "Can't call a private or local address." }, { status: 400 });
   }
 
   const controller = new AbortController();
@@ -57,13 +54,13 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 function describeFetchError(err: unknown): string {
-  if (!(err instanceof Error)) return "Upstream request failed.";
-  if (err.name === "AbortError") return "Request timed out.";
+  if (!(err instanceof Error)) return "The request failed.";
+  if (err.name === "AbortError") return "The request timed out.";
 
   const cause = (err as { cause?: unknown }).cause;
   const detail =
     cause instanceof Error ? cause.message : typeof cause === "string" ? cause : err.message;
-  return detail ? `Upstream request failed: ${detail}` : "Upstream request failed.";
+  return detail ? `The request failed: ${detail}` : "The request failed.";
 }
 
 function extract(payload: unknown): { req?: ProposedRequest; policy: ExecutionPolicy } {

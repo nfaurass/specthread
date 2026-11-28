@@ -60,7 +60,7 @@ function deref(root: Obj, node: unknown): unknown {
 
 function parseDocument(text: string): Obj {
   const trimmed = text.trim();
-  if (!trimmed) throw new SpecLoadError("Enter a spec URL or paste the spec text.");
+  if (!trimmed) throw new SpecLoadError("Enter a spec URL or paste the spec.");
 
   let doc: unknown;
   try {
@@ -73,7 +73,7 @@ function parseDocument(text: string): Obj {
     }
   }
   if (!isObject(doc)) {
-    throw new SpecLoadError("Couldn't parse that as an OpenAPI spec. Paste a URL, JSON, or YAML.");
+    throw new SpecLoadError("That doesn't look like an OpenAPI spec. Try a URL, JSON, or YAML.");
   }
   return doc;
 }
@@ -89,7 +89,7 @@ export function parseSpecDocument(text: string, sourceUrl?: string): SpecSummary
   const globalSecurity = parseSecurity(doc.security);
   const endpoints = flattenEndpoints(doc, isV2, globalSecurity);
   if (endpoints.length === 0) {
-    throw new SpecLoadError("That spec parsed but contains zero endpoints — nothing to load.");
+    throw new SpecLoadError("That spec has no endpoints, so there's nothing to load.");
   }
 
   const info = asRecord(doc.info);

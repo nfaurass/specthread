@@ -21,8 +21,8 @@ export async function verifyModel(input: VerifyInput): Promise<VerifyResult> {
     });
     const data = (await response.json()) as VerifyResult;
     if (typeof data?.ok === "boolean") return data;
-    return { ok: false, message: "Unexpected response from the verifier." };
+    return { ok: false, message: "Got an unexpected response." };
   } catch {
-    return { ok: false, message: "Couldn't reach the verifier (network error)." };
+    return { ok: false, message: "Couldn't connect to check the key." };
   }
 }

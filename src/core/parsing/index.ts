@@ -9,7 +9,7 @@ export { SpecLoadError } from "./contract";
 export const specParser: SpecParser = {
   async parseSpec(input) {
     const trimmed = input.trim();
-    if (!trimmed) throw new SpecLoadError("Enter a spec URL or paste the spec text.");
+    if (!trimmed) throw new SpecLoadError("Enter a spec URL or paste the spec.");
 
     const isUrl = /^https?:\/\//i.test(trimmed);
     const text = isUrl ? await fetchSpecText(trimmed) : trimmed;

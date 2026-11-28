@@ -42,9 +42,9 @@ const proposeRequestTool = tool({
 function describeCutoff(reason: string): string | null {
   switch (reason) {
     case "length":
-      return "The response was cut off — it reached the max output token limit. Raise “Max tokens” in Settings → Generation (reasoning models spend some of that budget on hidden thinking).";
+      return "The reply was cut off because it hit the max token limit. Raise Max tokens in Settings. Reasoning models use some of that limit for thinking.";
     case "content-filter":
-      return "The provider stopped the response early because its content filter was triggered.";
+      return "The provider stopped the reply because of its content filter.";
     default:
       return null;
   }
@@ -55,17 +55,14 @@ export async function POST(request: Request): Promise<Response> {
   try {
     payload = (await request.json()) as ChatPayload;
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Couldn't read that message." }, { status: 400 });
   }
 
   const { text, endpoints, references, context, history, config } = payload;
   const schemas = payload.schemas ?? [];
   const schemaReferences = payload.schemaReferences ?? [];
   if (!config?.apiKey?.trim()) {
-    return Response.json(
-      { error: "No API key is configured for the selected model." },
-      { status: 400 }
-    );
+    return Response.json({ error: "The selected model has no API key." }, { status: 400 });
   }
 
   let model: ReturnType<typeof resolveModel>;

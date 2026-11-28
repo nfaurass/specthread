@@ -30,7 +30,7 @@ export const httpChatEngine: ChatEngine = {
       yield {
         type: "error",
         error: {
-          message: "Couldn't reach the model service.",
+          message: "Couldn't reach the model.",
           detail: err instanceof Error ? (err.stack ?? err.message) : String(err),
           source: "network"
         }
