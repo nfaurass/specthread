@@ -21,12 +21,12 @@ interface HeaderProps {
 
 export function Header({ backHref, onHome }: HeaderProps) {
   return (
-    <header className="relative flex items-center justify-center border-b border-line/70 bg-surface px-4 py-3">
+    <header className="glass relative z-30 flex min-h-16 items-center justify-center border-b border-line/60 px-6 py-3.5">
       {backHref ? (
         <Link
           href={backHref}
           title="Back"
-          className="absolute left-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-stone-600 hover:bg-surface-sunken"
+          className="absolute left-5 inline-flex h-9 w-9 items-center justify-center rounded-full text-stone-600 transition hover:bg-surface-muted hover:text-stone-900"
         >
           <ArrowLeft size={16} />
         </Link>
@@ -35,27 +35,27 @@ export function Header({ backHref, onHome }: HeaderProps) {
           <button
             type="button"
             onClick={onHome}
-            title="Back to your conversations"
-            className={`absolute left-3 ${barButtonClass}`}
+            title="Back to your chats"
+            className={`absolute left-5 ${barButtonClass}`}
           >
             <House size={14} />
             Home
           </button>
         )
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <a
           href={REPO_URL}
           target="_blank"
           rel="noreferrer"
           title="View on GitHub"
-          className="text-stone-400 transition-colors hover:text-stone-800"
+          className="text-stone-400 transition-colors hover:text-stone-900"
         >
           <GithubMark />
         </a>
-        <span className="font-mono font-semibold text-stone-900">specthread</span>
+        <span className="text-[15px] font-semibold tracking-tight text-stone-900">specthread</span>
       </div>
-      <div className="absolute right-3 flex items-center gap-1">
+      <div className="absolute right-5 flex items-center gap-1.5">
         <ThemeToggle />
         {!backHref && (
           <Link href="/settings" title="Settings" className={barButtonClass}>

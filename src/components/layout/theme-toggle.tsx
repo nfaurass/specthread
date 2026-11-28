@@ -39,9 +39,11 @@ export function ThemeToggle() {
       onClick={toggle}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-stone-600 transition-colors hover:bg-surface-sunken hover:text-stone-800"
+      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-stone-600 transition hover:bg-surface-muted hover:text-stone-900"
     >
-      {isDark ? <Sun size={16} /> : <Moon size={16} />}
+      <span key={theme} className="inline-flex animate-pop">
+        {isDark ? <Sun size={16} /> : <Moon size={16} />}
+      </span>
     </button>
   );
 }

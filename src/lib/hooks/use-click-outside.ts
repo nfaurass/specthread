@@ -1,14 +1,16 @@
 import { type RefObject, useEffect } from "react";
 
 export function useClickOutside(
-  ref: RefObject<HTMLElement | null>,
+  refs: RefObject<HTMLElement | null> | RefObject<HTMLElement | null>[],
   active: boolean,
   onDismiss: () => void
 ): void {
   useEffect(() => {
     if (!active) return;
+    const list = Array.isArray(refs) ? refs : [refs];
     function onPointer(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onDismiss();
+      const target = e.target as Node;
+      if (!list.some((ref) => ref.current?.contains(target))) onDismiss();
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onDismiss();
@@ -19,5 +21,5 @@ export function useClickOutside(
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [ref, active, onDismiss]);
+  }, [refs, active, onDismiss]);
 }

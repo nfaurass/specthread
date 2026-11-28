@@ -1,14 +1,14 @@
 export const barButtonClass =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300 hover:bg-surface-sunken hover:text-stone-800";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface-muted px-3.5 text-[13px] font-medium text-stone-700 transition hover:bg-surface-sunken hover:text-stone-900";
 
 export const barPrimaryClass =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md bg-inverse px-4 text-xs font-medium text-inverse-fg transition-colors hover:bg-inverse/85 disabled:opacity-50 disabled:hover:bg-inverse";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-medium text-white shadow-xs transition hover:brightness-110 disabled:opacity-50 disabled:hover:brightness-100";
 
 export const barInputClass =
-  "h-8 rounded-md border border-line bg-surface px-3 font-mono text-xs outline-none placeholder:font-sans placeholder:text-stone-600 focus:border-accent/70 focus:ring-1 focus:ring-accent/20";
+  "h-9 rounded-xl border border-transparent bg-surface-muted px-3.5 font-mono text-xs outline-none transition placeholder:font-sans placeholder:text-[13px] placeholder:text-stone-500 hover:bg-surface-sunken/70 focus:border-accent/50 focus:bg-surface focus:ring-4 focus:ring-accent/15";
 
 export const barChipClass =
-  "inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line bg-surface-sunken px-2.5 text-[11px] font-medium text-stone-600";
+  "inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-surface-muted px-3 text-[11px] font-medium text-stone-600";
 
 export const noAutofill = {
   autoComplete: "off",

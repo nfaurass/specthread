@@ -14,15 +14,13 @@ export function Toggle({ checked, onChange, id }: ToggleProps) {
       aria-checked={checked}
       id={id}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-        checked
-          ? "border-accent bg-accent hover:bg-accent/90"
-          : "border-line bg-stone-200 hover:bg-stone-300"
+      className={`group relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/25 active:transform-none! ${
+        checked ? "bg-accent" : "bg-stone-300 hover:bg-stone-400/80"
       }`}
     >
       <span
-        className={`pointer-events-none inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform duration-150 ${
-          checked ? "translate-x-[18px]" : "translate-x-[3px]"
+        className={`pointer-events-none inline-block h-[22px] w-[22px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-all duration-300 ease-spring group-active:w-[26px] ${
+          checked ? "translate-x-[20px] group-active:translate-x-[18px]" : "translate-x-[2px]"
         }`}
       />
     </button>

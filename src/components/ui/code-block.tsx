@@ -19,11 +19,11 @@ export function CodeBlock({
       {showCopy && (
         <CopyButton
           value={code}
-          className="absolute right-2 top-2 opacity-70 transition-opacity group-hover:opacity-100"
+          className="absolute right-2.5 top-2.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-80"
         />
       )}
       <pre
-        className={`${scroll ? "overflow-auto" : ""} px-3 py-2.5 ${showCopy ? "pr-11" : ""} font-mono text-[11px] leading-relaxed text-stone-700 ${className}`}
+        className={`${scroll ? "overflow-auto" : ""} px-4 py-3 ${showCopy ? "pr-12" : ""} font-mono text-[11.5px] leading-[1.65] text-stone-700 ${className}`}
       >
         {code}
       </pre>

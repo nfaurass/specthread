@@ -28,8 +28,8 @@ export function CopyButton({
   }
 
   const chrome = bare
-    ? "hover:bg-surface-sunken"
-    : "border border-line bg-surface hover:border-stone-300";
+    ? "hover:bg-black/5 dark:hover:bg-white/10"
+    : "border border-line/70 bg-surface/90 shadow-xs backdrop-blur hover:bg-surface-muted";
 
   return (
     <button
@@ -37,9 +37,13 @@ export function CopyButton({
       onClick={copy}
       title={copied ? "Copied" : label}
       aria-label={label}
-      className={`inline-flex items-center justify-center rounded-md p-1.5 text-stone-600 transition-colors hover:text-stone-700 ${chrome} ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg p-1.5 text-stone-500 transition hover:text-stone-800 ${chrome} ${className}`}
     >
-      {copied ? <Check size={14} className="text-positive" /> : <Copy size={14} />}
+      {copied ? (
+        <Check key="done" size={14} className="animate-pop text-positive" />
+      ) : (
+        <Copy key="copy" size={14} />
+      )}
     </button>
   );
 }
